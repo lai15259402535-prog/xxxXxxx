@@ -678,7 +678,19 @@ enum Nav210 {
         ('if let user = state.userText, !user.isEmpty {','if state.confirmQuestion == nil, let user = state.userText, !user.isEmpty {'),
         ('.lineLimit(compact ? 1 : 2)', '.lineLimit(compact ? 2 : 3)'),
         ('Text(question)','Text(question).foregroundStyle(state.statusText == "付款待确认" ? Color.orange : Color.white)')])
-    git("diff","--check")
+    check = sp.run(["git", "diff", "--check"], cwd=root, text=True, capture_output=True)
+    if check.returncode:
+        for issue in check.stdout.splitlines():
+            if issue.startswith("+"):
+                continue
+            parts = issue.rsplit(":", 2)
+            if len(parts) != 3 or parts[2] != " trailing whitespace.":
+                raise SystemExit(check.stdout + check.stderr)
+            path = root / parts[0]
+            lines = path.read_text(encoding="utf-8").splitlines()
+            lines[int(parts[1]) - 1] = lines[int(parts[1]) - 1].rstrip(" \t")
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        git("diff", "--check")
     print(git("diff","--stat").decode())
     os.rename(root,out)
 print(out)
