@@ -1,10 +1,10 @@
-# Python 3.9+ · PhoneDive Pro 2.0.0 source preview
+# Python 3.9+ · PhoneDive Pro 2.1.0 source preview
 from pathlib import Path
 import subprocess as sp
 import tempfile
 import os
 rev = "8d2798acd43024428973f0808d12eea89acf6528"
-out = Path.cwd() / "PhoneDive-Pro-2.0.0"
+out = Path.cwd() / "PhoneDive-Pro-2.1.0"
 if out.exists():
     raise SystemExit("目标目录已存在，停止以保护已有文件")
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
@@ -187,7 +187,7 @@ struct Endpoint120: View {
                         Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)
                         Toggle("连续执行至完成或停止", isOn: $continuous120)
                         Toggle("仅用蓝牙播报", isOn: $bluetooth120)
-                        Text("PhoneDive Pro 2.0.0 · 基于 PhoneDive © Omar Altamimi").font(.caption)'''),
+                        Text("PhoneDive Pro 2.1.0 · 基于 PhoneDive © Omar Altamimi").font(.caption)'''),
         (674,674,r''''''),
         (378,380,r'''                }
                 HStack {
@@ -435,6 +435,249 @@ enum Base120 {
             shutil.copyfile(Path(__file__).parent / "Chinese" / name, app / "Resources" / (lang + ".lproj") / name)
     audio = app / "BackgroundKeepAlive.swift"
     audio.write_text(audio.read_text().replace(".defaultToSpeaker, .allowBluetoothHFP", ".allowBluetoothA2DP, .allowBluetoothHFP"))
+    def rewrite(name, changes):
+        path = app / (name + ".swift")
+        s = path.read_text()
+        for a,b in changes:
+            assert a in s,(name,a)
+            s=s.replace(a,b,1)
+        path.write_text(s)
+    rewrite("PhoneDivePrefs",[
+        ('self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.defaultID','''if !d.bool(forKey:"keyboard210") {
+            d.set(TypingLayout.screen.id, forKey:TypingLayout.preference)
+            d.set(true, forKey:"keyboard210")
+        }
+        self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.screen.id'''),
+        ('as? Int ?? 800','as? Int ?? 500')])
+    rewrite("TypingLayout",[('preference) ?? defaultID','preference) ?? screen.id')])
+    rewrite("ContentView",[
+        ('@State private var quickCommand = ""','''@State private var quickCommand = ""
+    @State private var compose210 = false
+    @AppStorage("onlyMoney210") private var onlyMoney210 = false
+    @AppStorage("island210") private var island210 = true'''),
+        ('                        headerBar','''                        headerBar
+                        Button { compose210 = true } label: {
+                            Label("键盘输入指令", systemImage:"keyboard").frame(maxWidth:.infinity,minHeight:38)
+                        }.buttonStyle(.bordered).disabled(needsOnboarding || agent.starting)'''),
+        ('.sheet(isPresented: $showPairingSheet,','.sheet(isPresented: $compose210) { Composer210 { agent.handle($0) } }\n        .sheet(isPresented: $showPairingSheet,'),
+        ('@State private var address = ""','@State private var address = ""\n    @State private var showModels210 = false'),
+        ('if !ids.isEmpty {\n                TextField("搜索模型", text: $search)',r'''Button {
+                if ids.isEmpty { fetch(false) }
+                showModels210 = true
+            } label: {
+                Label(model.isEmpty ? "选择主模型（\(ids.count)）" : "主模型 · " + model, systemImage:"list.bullet")
+                    .frame(maxWidth:.infinity,minHeight:38).lineLimit(2)
+            }.buttonStyle(.borderedProminent)
+            .sheet(isPresented:$showModels210) {
+                NavigationStack {
+                    List {
+                        if ids.isEmpty { Text(message.isEmpty ? "可手动输入模型 ID" : message) }
+                        ForEach(ids.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) },id:\.self) { id in
+                            Button { model = id; showModels210 = false } label: {
+                                HStack { Text(id); Spacer(); if id == model { Image(systemName:"checkmark") } }
+                            }
+                        }
+                    }.searchable(text:$search,prompt:"搜索模型").navigationTitle("选择主模型")
+                    .toolbar { Button("返回") { showModels210 = false } }
+                }
+            }
+            if !ids.isEmpty {'''),
+        (r'''                Menu("选择主模型（\(matches.count)）") {
+                    ForEach(matches, id: \.self) { id in Button(id) { model = id } }
+                }''',''),
+        ('Button("保存并使用") {','Button {'),
+        ('message = "已保存，下次任务生效"\n            }.buttonStyle','''message = "已保存，下次任务生效"
+            } label: { Text("保存并使用").frame(maxWidth:.infinity,minHeight:38) }.buttonStyle'''),
+        ('backup = deep ? "" : prefs.openrouterBackupModel','backup = deep ? "" : prefs.openrouterBackupModel\n            if !key.isEmpty && Base120.parse(address) != nil { fetch(false) }'),
+        ('if key.count >= 12','if key.count >= 6'),
+        ('Toggle("自动批准常规浏览操作", isOn: $routine200)','''Toggle("实时活动显示指令摘要", isOn: $island210)
+                        Text("锁屏也可能显示指令。处理私人消息时可关闭。").font(.caption)
+                        Toggle("仅资金操作需应用确认", isOn:$onlyMoney210)
+                        Text("开启后会自动发送、发布和删除。资金类按文字识别，可能漏判。系统授权仍由你处理。").font(.caption)
+                        if !onlyMoney210 { Toggle("自动批准常规浏览操作", isOn: $routine200) }'''),
+        ('Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)',''),
+        ('ForEach([800, 1200, 1800, 2500]', 'ForEach([500, 800, 1200, 1800]'),
+        ('Text(t("keyboard.title"))','Text("输入方式（推荐系统屏幕键盘）")'),
+        ('Text(t("keyboard.hint"))','Text("中文输入优先使用系统键盘或微信输入法。此设置只调整自动打字方式，不切换系统输入法。")'),
+        ('Text(t("about.screen_title"))','Text("开源许可与署名")'),
+        ('Text(t("about.row_sub"))','Text("PhoneDive · GPLv3")'),
+        ('Text(t("about.bio"))','Text("原始项目与许可证")'),
+        ('.scrollDismissesKeyboard(.interactively)', '.scrollDismissesKeyboard(.never)'),
+        ('TextField(t("command.placeholder"), text: $quickCommand)','TextField(t("command.placeholder"), text: $quickCommand)\n                .frame(minHeight:44).contentShape(Rectangle()).onTapGesture { commandFocused = true }'),
+        ('.task { await updates.check() }',''),
+        ('Task { await updates.check() }',''),
+        ('struct Endpoint120: View {',r'''private struct Composer210: View {
+    let send: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+    @State private var draft = ""
+    var body: some View {
+        NavigationStack {
+            VStack {
+                TextEditor(text:$draft).focused($focused).padding(8)
+                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius:14))
+                HStack {
+                    Button("粘贴") { if let s = UIPasteboard.general.string { draft += s } }
+                    Spacer()
+                    Button("发送指令") { let value = draft; dismiss(); send(value) }
+                        .buttonStyle(.borderedProminent).disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                }
+            }.padding().navigationTitle("输入指令").toolbar { Button("取消") { dismiss() } }
+            .task { try? await Task.sleep(for:.milliseconds(200)); focused = true }
+        }
+    }
+}
+
+struct Endpoint120: View {''')])
+    cv=app/'ContentView.swift'
+    data=cv.read_text()
+    i=data.index('    private var followDeveloperBanner:')
+    j=data.index('    private var aboutSettingsRow:',i)
+    data=data[:i]+'    private var followDeveloperBanner: some View { EmptyView() }\n\n'+data[j:]
+    i=data.index('                Divider().overlay(strokeSubtle)\n                aboutLinkRow(title: t("about.instagram")')
+    j=data.index('            }\n            .padding(.horizontal, 16)',i)
+    data=data[:i]+data[j:]
+    data='\n'.join(l for l in data.split('\n') if not any(k in l for k in ['about.instagram','about.website','about.guide','instagram.com/omartamimi']))
+    cv.write_text(data)
+    rewrite("Planners",[('if s.hasSuffix("/chat/completions")','if s.hasSuffix("/models") { s.removeLast(7) }\n        if s.hasSuffix("/chat/completions")')])
+    rewrite("VisionEngine",[('frame: CGImage, annotate: Bool)', 'frame: CGImage, annotate: Bool, fast210: Bool = false)'),('maxDim: 960, quality: 0.78, elements: marks','maxDim: fast210 ? 768 : 960, quality: fast210 ? 0.65 : 0.78, elements: marks')])
+    rewrite("PhoneController",[('tunnelConnected, direct || reachable() == nil','tunnelConnected, direct || lastNetworkKind == .cellular || reachable() == nil'),
+        ('let ambiguous = layout.id == TypingLayout.defaultID','if password && layout.id == TypingLayout.screen.id { throw TypingError.clipboardBlocked }\n        let ambiguous = layout.id == TypingLayout.defaultID'),
+    ])
+    rewrite("Prompt",[('enum SafetyGuard {','''enum SafetyGuard {
+    static func money210(_ text: String) -> Bool {
+        let s = text.lowercased().filter { !$0.isWhitespace }
+        return ["支付","付款","转账","转帐","汇款","收款","订购","购买","充值","买单","红包","下单","提交订单","结算","扣款","续费","订阅","打赏","捐款","金额","提现","打款","付款码","¥","￥","美元","人民币","pay","buy","wire","donate","purchase","checkout","placeorder","submitorder","transfer","subscribe","sendmoney","دفع","تحويل","شراء"].contains { s.contains($0) }
+    }'''),
+        ('let norm = Words.norm(label)','''if money210(label) { return label }
+        if ["确认","确定","继续","confirm","continue","ok"].contains(label.lowercased()),
+           let line = observation?.elements.first(where: { money210($0.label) }) {
+            return "付款相关操作 · " + String(line.label.prefix(50)) + " · " + label
+        }
+        if ["发送","删除","发布","移除","清空"].contains(where: { label.hasPrefix($0) }) { return label }
+        let norm = Words.norm(label)''')])
+    rewrite("Words",[('static func yesNo(_ text: String) -> Bool? {','''static func yesNo(_ text: String) -> Bool? {
+        let reply = text.trimmingCharacters(in:.whitespacesAndNewlines.union(.punctuationCharacters))
+        if ["确认","确认付款","同意","批准"].contains(reply) { return true }
+        if ["取消","停止","拒绝","不付款","不要"].contains(reply) { return false }''')])
+    rewrite("PhoneDiveAgent",[
+        ('let key = text.trimmingCharacters(in: .punctuationCharacters)','''let key = Nav210.parse(text) ?? text.trimmingCharacters(in: .punctuationCharacters)
+        if Nav210.parse(text) != nil {
+            islandUserText = text
+            updateLiveActivity(immediate:true)
+        }'''),
+        ('shortVideo ? 600 : 420','shortVideo ? 320 : 210'),
+        ('.milliseconds(240))\n                guard !Task.isCancelled, let b', '.milliseconds(135))\n                guard !Task.isCancelled, let b'),
+        ('let quickObs = await controller.observe(frame: frame)','''let fast210 = prefs.thinkingMode == .off && task.stuck == 0 && !Prompt.drawing(task.text)
+            let quickObs = await controller.observe(frame: frame, uiTreeWaitMs: fast210 ? 65 : 120)'''),
+        ('frame: frame.image, annotate: useSom)','frame: frame.image, annotate: useSom, fast210: fast210)'),
+        ('lc.onPhase =','''if let gem = lc as? GeminiLiveClient {
+            gem.localGesture210 = { [weak self] command in
+                guard let self, self.sessionActive, self.pendingConfirmQuestion == nil, self.askCont == nil, self.runTask == nil else { return false }
+                self.handle(command)
+                return true
+            }
+        }
+        lc.onPhase ='''),
+        ('let connected = await controller.connect()\n        guard sessionActive else','''let epoch210 = sessionGeneration
+        var connected = await controller.connect()
+        if !connected && controller.lastFault?.undoesSetup != true && controller.cellularStep == .none {
+            try? await Task.sleep(for:.milliseconds(650))
+            guard !Task.isCancelled, sessionActive, epoch210 == sessionGeneration, !controller.connecting else { return }
+            if controller.isReady { connected = true } else { connected = await controller.connect() }
+        }
+        guard sessionActive, epoch210 == sessionGeneration else'''),
+        ('let lang = uiLang(for: question)\n        pendingConfirmQuestion = question','''let financial = SafetyGuard.money210(question)
+        if UserDefaults.standard.bool(forKey:"onlyMoney210") && !financial && !SafetyGuard.requiresManualApproval(question) {
+            return .approved
+        }
+        let lang = uiLang(for: question)
+        pendingConfirmQuestion = question'''),
+        ('status: loc("status.confirm"),','status: financial ? "付款待确认" : loc("status.confirm"),'),
+        ('userText: islandUserText,','userText: UserDefaults.standard.object(forKey:"island210") as? Bool == false ? nil : islandUserText.map { String($0.prefix(88)) },'),
+        ('liveTranscript = text\n        errorBanner = nil','liveTranscript = text\n        islandUserText = rawText\n        errorBanner = nil'),
+        ('.milliseconds(250))\n            guard let self else { return }\n            self.islandUpdatePending', '.milliseconds(140))\n            guard let self else { return }\n            self.islandUpdatePending'),
+        ('        await existing.update(ActivityContent(state: state, staleDate: nil))\n        DiagnosticsLog.shared.write("island:', '''        if state.statusText == "付款待确认", state.confirmQuestion != nil {
+            await existing.update(ActivityContent(state:state, staleDate:nil), alertConfiguration: AlertConfiguration(title:"付款待确认",body:"请核对收款人、币种和金额后再决定",sound:.default))
+        } else {
+            await existing.update(ActivityContent(state: state, staleDate: nil))
+        }
+        DiagnosticsLog.shared.write("island:'''),
+        ('"上面回复是什么意思"','"上面回复是什么意思","他刚才说什么","他刚刚说了什么","他刚刚说什么","上面那句话是什么意思"')])
+    with (app/"PhoneDiveAgent.swift").open("a") as stream:
+        stream.write(r'''
+enum Nav210 {
+    static func parse(_ input: String) -> String? {
+        var s = input.filter { !$0.isWhitespace && !$0.isPunctuation }
+        for prefix in ["请你","麻烦你","请","帮我","给我","抖音","视频"] where s.hasPrefix(prefix) { s.removeFirst(prefix.count) }
+        for suffix in ["吧","啊","一下"] where s.hasSuffix(suffix) { s.removeLast(suffix.count) }
+        switch s {
+        case "下一条","下一个","下一条视频","下一个视频","换一个","换一条","换个视频","换一个视频","再刷一个","再刷一条","继续刷","刷下一条","刷下一个","往下刷","下条","下一个抖音","下一条抖音","切到下一条": return "下一条视频"
+        case "上一条","上一个","上一条视频","上一个视频","回到上一条","退回刚才那个","上一条抖音","上一个抖音","上条","往回刷": return "上一条视频"
+        case "左滑","向左滑","往左滑","向左滑动","往左滑动": return "向左滑"
+        case "右滑","向右滑","往右滑","向右滑动","往右滑动": return "向右滑"
+        case "上滑","向上滑","往上滑","向上滑动","往上滑动": return "向上滑"
+        case "下滑","向下滑","往下滑","向下滑动","往下滑动": return "向下滑"
+        case "停止滑动","别刷了","停止刷视频","不要刷了": return "停止滑动"
+        case "连续刷五个","连续刷五条","连续刷5条","连续刷5个","刷五条": return "连续刷五条"
+        case "往下看一点","往上看一点": return s
+        default: return nil
+        }
+    }
+}
+''')
+    rewrite("GeminiLiveClient",[
+        ('private var userTurn = ""','''private var userTurn = ""
+    var localGesture210: ((String) -> Bool)?
+    private var handled210 = false
+    private var sent210 = false
+    private var delayed210: Task<Void,Never>?
+    private func route210() {
+        guard !closed, micStreaming, !awaitingConfirm, !handled210, !sent210,
+              let key = Nav210.parse(userTurn), let localGesture210 else { return }
+        handled210 = localGesture210(key)
+        if handled210 { stopPlayback() }
+    }'''),
+        ('if type == "ACTIVITY_START" {','''if type == "ACTIVITY_START" {
+                delayed210?.cancel()
+                handled210 = false
+                sent210 = false
+                if !awaitingConfirm { userTurn = "" }'''),
+        ('} else if type == "ACTIVITY_END" {','''} else if type == "ACTIVITY_END" {
+                route210()'''),
+        ('onUserTranscript?(clean)','''onUserTranscript?(clean)
+                    delayed210?.cancel()
+                    if !awaitingConfirm && Nav210.parse(clean) != nil {
+                        delayed210 = Task { @MainActor [weak self] in
+                            do { try await Task.sleep(for:.milliseconds(165)) } catch { return }
+                            guard let self, !self.userSpeaking else { return }
+                            self.route210()
+                        }
+                    }'''),
+        ('if utteranceEnded || finished {','if utteranceEnded || finished {\n            route210()'),
+        ('if turnEnded || userTurn.isEmpty {','if turnEnded || userTurn.isEmpty {\n                    if turnEnded { handled210 = false; sent210 = false }'),
+        ('case "run_commands":\n                    resultText = await','''case "run_commands":
+                route210()
+                if handled210 {
+                    resultText = "Local gesture dispatched. Do not repeat. Do not report success without verification."
+                    break
+                }
+                sent210 = true
+                resultText = await'''),
+        ('let engine = audioEngine ?? AVAudioEngine()', '''if let headset = session.availableInputs?.first(where: { $0.portType == .bluetoothHFP }) {
+                try? session.setPreferredInput(headset)
+            }
+            let engine = audioEngine ?? AVAudioEngine()'''),
+        ('private func playPCM24k(_ pcm: Data) {','''private func playPCM24k(_ pcm: Data) {
+        if UserDefaults.standard.bool(forKey:"bluetooth120") {
+            let ports = AVAudioSession.sharedInstance().currentRoute.outputs
+            guard !ports.isEmpty, ports.allSatisfy({ [.bluetoothA2DP,.bluetoothHFP,.bluetoothLE].contains($0.portType) }) else { stopPlayback(); return }
+        }''')])
+    rewrite("../PhoneDiveActivity/PhoneDiveActivityWidget",[
+        ('var compactWord: String {','var compactWord: String {\n        if statusText == "付款待确认" { return "付款?" }\n        if phase == .acting, let userText, !userText.isEmpty { return String(userText.prefix(5)) }'),
+        ('if let user = state.userText, !user.isEmpty {','if state.confirmQuestion == nil, let user = state.userText, !user.isEmpty {'),
+        ('.lineLimit(compact ? 1 : 2)', '.lineLimit(compact ? 2 : 3)'),
+        ('Text(question)','Text(question).foregroundStyle(state.statusText == "付款待确认" ? Color.orange : Color.white)')])
     git("diff","--check")
     print(git("diff","--stat").decode())
     os.rename(root,out)
