@@ -1,0 +1,5 @@
+/* PhoneDive — zh-Hans */
+"CFBundleDisplayName" = "PhoneDive";
+"NSMicrophoneUsageDescription" = "启动会话后，PhoneDive 使用麦克风听取语音指令和对话。";
+"NSSpeechRecognitionUsageDescription" = "没有 Gemini 密钥或网络时，PhoneDive 会使用本机语音识别。";
+"NSLocalNetworkUsageDescription" = "PhoneDive 使用本地网络和内置回环隧道在本机配对和控制此 iPhone。";
