@@ -1,4 +1,4 @@
-name: PhoneDive Pro 2.0
+name: PhoneDive Pro 2.1
 on:
   push:
     branches: [main]
@@ -16,8 +16,8 @@ jobs:
       - name: Prepare source
         run: |
           python3 phonedive120.py
-          cd PhoneDive-Pro-2.0.0
-          git diff --binary > ../PhoneDive-2.0.0.patch
+          cd PhoneDive-Pro-2.1.0
+          git diff --binary > ../PhoneDive-2.1.0.patch
           ls /Applications | grep Xcode
           latest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest/Contents/Developer"; fi
@@ -27,14 +27,14 @@ jobs:
         if: always()
         with:
           name: source-patch
-          path: PhoneDive-2.0.0.patch
+          path: PhoneDive-2.1.0.patch
       - name: Build
         env:
           RUSTUP_TOOLCHAIN: 1.95.0
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           set -eo pipefail
-          cd PhoneDive-Pro-2.0.0/ios
+          cd PhoneDive-Pro-2.1.0/ios
           which xcodegen || brew install xcodegen
           rustup toolchain install 1.95.0 --profile minimal
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
@@ -43,13 +43,13 @@ jobs:
         id: native
         with:
           path: |
-            PhoneDive-Pro-2.0.0/ios/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
-            PhoneDive-Pro-2.0.0/ios/.build/sdk/WebRTC.xcframework
+            PhoneDive-Pro-2.1.0/ios/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
+            PhoneDive-Pro-2.1.0/ios/.build/sdk/WebRTC.xcframework
           key: ios27-8d2798a-native-v1
       - name: Compile native libraries
         if: steps.native.outputs.cache-hit != 'true'
         run: |
-          cd PhoneDive-Pro-2.0.0/ios
+          cd PhoneDive-Pro-2.1.0/ios
           export RUSTUP_TOOLCHAIN=1.95.0
           bash Scripts/build-native.sh
           bash Scripts/prepare-webrtc.sh
@@ -57,24 +57,24 @@ jobs:
         if: steps.native.outputs.cache-hit != 'true'
         with:
           path: |
-            PhoneDive-Pro-2.0.0/ios/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
-            PhoneDive-Pro-2.0.0/ios/.build/sdk/WebRTC.xcframework
+            PhoneDive-Pro-2.1.0/ios/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
+            PhoneDive-Pro-2.1.0/ios/.build/sdk/WebRTC.xcframework
           key: ios27-8d2798a-native-v1
       - name: Compile and validate IPA
         run: |
-          cd PhoneDive-Pro-2.0.0/ios
+          cd PhoneDive-Pro-2.1.0/ios
           xcodegen generate --spec project.yml
-          xcodebuild -skipMacroValidation -project PhoneDive.xcodeproj -scheme PhoneDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=2.0.0 CURRENT_PROJECT_VERSION=200 SWIFT_COMPILATION_MODE=singlefile COMPILER_INDEX_STORE_ENABLE=NO build
+          xcodebuild -skipMacroValidation -project PhoneDive.xcodeproj -scheme PhoneDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=2.1.0 CURRENT_PROJECT_VERSION=210 SWIFT_COMPILATION_MODE=singlefile COMPILER_INDEX_STORE_ENABLE=NO build
           cd "$GITHUB_WORKSPACE"
           mkdir Payload
           ditto "$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/PhoneDive.app" Payload/PhoneDive.app
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/PhoneDive.app/Info.plist | grep -Fx '2.0.0'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/PhoneDive.app/Info.plist | grep -Fx '2.1.0'
           test -x Payload/PhoneDive.app/PhoneDive
           test "$(find Payload -name '*.appex' | wc -l)" -ge 2
-          ditto -c -k --keepParent Payload PhoneDive-Pro-2.0.0-unsigned.ipa
-          unzip -tq PhoneDive-Pro-2.0.0-unsigned.ipa
+          ditto -c -k --keepParent Payload PhoneDive-Pro-2.1.0-unsigned.ipa
+          unzip -tq PhoneDive-Pro-2.1.0-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: PhoneDive-Pro-2.0.0-unsigned
-          path: PhoneDive-Pro-2.0.0-unsigned.ipa
+          name: PhoneDive-Pro-2.1.0-unsigned
+          path: PhoneDive-Pro-2.1.0-unsigned.ipa
           if-no-files-found: error
