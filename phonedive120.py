@@ -561,7 +561,7 @@ enum Base120 {
             }
             d.set(true, forKey:"fastResponse210")
         }
-        self.thinkingMode = ThinkingMode(rawValue: d.string(forKey: "thinking_mode") ?? (self.provider == .openrouter ? "off" : "auto")) ?? .auto''')
+        self.thinkingMode = ThinkingMode(rawValue: d.string(forKey: "thinking_mode") ?? (saved120 == .openrouter ? "off" : "auto")) ?? .auto''')
     ])
     cv=app/'ContentView.swift'
     data=cv.read_text()
