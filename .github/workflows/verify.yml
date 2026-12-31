@@ -1,0 +1,30 @@
+name: Check swift source
+on:
+  push:
+    branches: [verify-gestures-120]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare source
+        run: |
+          python3 phonedive120.py
+          cd PhoneDive-Pro-1.2.0
+          git diff > ../PhoneDive-1.2.0.patch
+          ls /Applications | grep Xcode
+          latest=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest/Contents/Developer"; fi
+          xcodebuild -version
+          swiftc -frontend -parse ios/PhoneDiveApp/*.swift ios/PhoneDiveShared/*.swift
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-patch
+          path: PhoneDive-1.2.0.patch
