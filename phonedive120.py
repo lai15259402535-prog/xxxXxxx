@@ -449,17 +449,16 @@ enum Base120 {
         }
         self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.screen.id'''),
         ('as? Int ?? 800','as? Int ?? 500')])
-    rewrite("TypingLayout",[('preference) ?? defaultID','preference) ?? screen.id')])
+    rewrite("TypingLayout",[
+        ('preference) ?? defaultID','preference) ?? screen.id'),
+        ('name: "On-screen keyboard"','name: "简体中文拼音（系统屏幕键盘）"'),
+        ('return "To type, tap the keys and suggestions of the keyboard on screen. If none shows, ask the owner to open it."',
+         'return "Use the iPhone system on-screen keyboard. For Chinese, select Simplified Chinese–Pinyin in iPhone Settings > General > Keyboard, enter pinyin, and tap the intended Chinese candidate. If that keyboard is unavailable, ask the owner to add it."'),
+    ])
     rewrite("ContentView",[
         ('@State private var quickCommand = ""','''@State private var quickCommand = ""
-    @State private var compose210 = false
     @AppStorage("onlyMoney210") private var onlyMoney210 = false
     @AppStorage("island210") private var island210 = true'''),
-        ('                        headerBar','''                        headerBar
-                        Button { compose210 = true } label: {
-                            Label("键盘输入指令", systemImage:"keyboard").frame(maxWidth:.infinity,minHeight:38)
-                        }.buttonStyle(.bordered).disabled(needsOnboarding || agent.starting)'''),
-        ('.sheet(isPresented: $showPairingSheet,','.sheet(isPresented: $compose210) { Composer210 { agent.handle($0) } }\n        .sheet(isPresented: $showPairingSheet,'),
         ('@State private var address = ""','@State private var address = ""\n    @State private var showModels210 = false'),
         ('if !ids.isEmpty {\n                TextField("搜索模型", text: $search)',r'''Button {
                 if ids.isEmpty { fetch(false) }
@@ -497,8 +496,8 @@ enum Base120 {
                         if !onlyMoney210 { Toggle("自动批准常规浏览操作", isOn: $routine200) }'''),
         ('Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)',''),
         ('ForEach([800, 1200, 1800, 2500]', 'ForEach([500, 800, 1200, 1800]'),
-        ('Text(t("keyboard.title"))','Text("输入方式（推荐系统屏幕键盘）")'),
-        ('Text(t("keyboard.hint"))','Text("中文输入优先使用系统键盘或微信输入法。此设置只调整自动打字方式，不切换系统输入法。")'),
+        ('Text(t("keyboard.title"))','Text("输入方式（简体中文·拼音）")'),
+        ('Text(t("keyboard.hint"))','Text("默认使用 iPhone 系统屏幕键盘。请在“设置 → 通用 → 键盘 → 键盘 → 添加新键盘”添加“简体中文 → 拼音”，再用系统键盘上的地球图标切换到拼音。PhoneDive 可输入拼音并点选汉字候选；此选项不会代替安装系统输入法。")'),
         ('Text(t("about.screen_title"))','Text("开源许可与署名")'),
         ('Text(t("about.row_sub"))','Text("PhoneDive · GPLv3")'),
         ('Text(t("about.bio"))','Text("原始项目与许可证")'),
@@ -506,31 +505,20 @@ enum Base120 {
         ('TextField(t("command.placeholder"), text: $quickCommand)','TextField(t("command.placeholder"), text: $quickCommand)\n                .frame(minHeight:44).contentShape(Rectangle()).onTapGesture { commandFocused = true }'),
         ('.task { await updates.check() }',''),
         ('Task { await updates.check() }',''),
-        ('struct Endpoint120: View {',r'''private struct Composer210: View {
-    let send: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var focused: Bool
-    @State private var draft = ""
-    var body: some View {
-        NavigationStack {
-            VStack {
-                TextEditor(text:$draft).focused($focused).padding(8)
-                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius:14))
-                HStack {
-                    Button("粘贴") { if let s = UIPasteboard.general.string { draft += s } }
-                    Spacer()
-                    Button("发送指令") { let value = draft; dismiss(); send(value) }
-                        .buttonStyle(.borderedProminent).disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }
-            }.padding().navigationTitle("输入指令").toolbar { Button("取消") { dismiss() } }
-            .task { try? await Task.sleep(for:.milliseconds(200)); focused = true }
-        }
-    }
-}
-
-struct Endpoint120: View {''')])
+    ])
     cv=app/'ContentView.swift'
     data=cv.read_text()
+    assert '            suggestions\n' in data
+    data=data.replace('            suggestions\n','',1)
+    for state in [
+        '    @AppStorage("finishedPractice") private var finishedPractice = false\n',
+        '    @State private var practiceStarted = false\n',
+    ]:
+        assert state in data
+        data=data.replace(state,'',1)
+    i=data.index('    /// One row of requests to tap.')
+    j=data.index('    private var settingsSheet: some View {',i)
+    data=data[:i]+data[j:]
     i=data.index('    private var followDeveloperBanner:')
     j=data.index('    private var aboutSettingsRow:',i)
     data=data[:i]+'    private var followDeveloperBanner: some View { EmptyView() }\n\n'+data[j:]
@@ -538,6 +526,7 @@ struct Endpoint120: View {''')])
     j=data.index('            }\n            .padding(.horizontal, 16)',i)
     data=data[:i]+data[j:]
     data='\n'.join(l for l in data.split('\n') if not any(k in l for k in ['about.instagram','about.website','about.guide','instagram.com/omartamimi']))
+    data='\n'.join(line.rstrip() for line in data.split('\n'))
     cv.write_text(data)
     rewrite("Planners",[('if s.hasSuffix("/chat/completions")','if s.hasSuffix("/models") { s.removeLast(7) }\n        if s.hasSuffix("/chat/completions")')])
     rewrite("VisionEngine",[('frame: CGImage, annotate: Bool)', 'frame: CGImage, annotate: Bool, fast210: Bool = false)'),('maxDim: 960, quality: 0.78, elements: marks','maxDim: fast210 ? 768 : 960, quality: fast210 ? 0.65 : 0.78, elements: marks')])
@@ -678,7 +667,11 @@ enum Nav210 {
         ('if let user = state.userText, !user.isEmpty {','if state.confirmQuestion == nil, let user = state.userText, !user.isEmpty {'),
         ('.lineLimit(compact ? 1 : 2)', '.lineLimit(compact ? 2 : 3)'),
         ('Text(question)','Text(question).foregroundStyle(state.statusText == "付款待确认" ? Color.orange : Color.white)')])
-    git("diff","--check")
+    try:
+        git("diff","--check")
+    except sp.CalledProcessError as error:
+        print(error.output.decode(errors="replace"),flush=True)
+        raise
     print(git("diff","--stat").decode())
     os.rename(root,out)
 print(out)

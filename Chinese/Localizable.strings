@@ -510,10 +510,10 @@
 "cellular.step.verifying" = "正在验证 5G 连接…";
 "cellular.timeout" = "未及时检测到飞行模式。";
 "cellular.restore_hint" = "已就绪，请关闭飞行模式。";
-"keyboard.title" = "硬件键盘布局";
-"keyboard.hint" = "请匹配 iPhone 的硬件键盘布局。";
-"keyboard.on_screen" = "屏幕键盘（点按按键）";
-"keyboard.search" = "搜索 115 种布局（如阿拉伯语、法语）";
+"keyboard.title" = "输入方式";
+"keyboard.hint" = "默认使用 iPhone 系统屏幕键盘。请在“设置 → 通用 → 键盘 → 键盘 → 添加新键盘”添加“简体中文 → 拼音”，再用系统键盘上的地球图标切换到拼音。PhoneDive 可输入拼音并点选汉字候选；此选项不会代替安装系统输入法。";
+"keyboard.on_screen" = "简体中文拼音（系统屏幕键盘）";
+"keyboard.search" = "搜索键盘布局；中文拼音使用系统屏幕键盘";
 "keyboard.recommended" = "常用布局";
 "keyboard.all_layouts" = "全部布局（%d）";
 "startup.quiet_title" = "自动结束静默的 Skydive 会话";
