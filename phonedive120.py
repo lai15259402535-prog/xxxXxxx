@@ -241,18 +241,117 @@ enum Base120 {
         (942,943,r'''        let continuous = UserDefaults.standard.bool(forKey: "continuous120")
         let maxTurns = continuous ? Int.max : 30
         let maxTaskSeconds: TimeInterval = continuous ? .infinity : 900'''),
-        (618,617,r'''        let gestures: [String: [Int]] = [
-            "上滑":[500,800,500,190,210], "下滑":[500,190,500,800,210],
-            "左滑":[850,500,150,500,220], "右滑":[150,500,850,500,220]
-        ]
-        var key = text.trimmingCharacters(in: .punctuationCharacters)
-        if ["下一条","下一条视频","下一个视频"].contains(key) { key = "上滑" }
-        if ["上一条","上一条视频","上一个视频"].contains(key) { key = "下滑" }
-        if ["向上滑","向下滑","向左滑","向右滑","往上滑","往下滑","往左滑","往右滑"].contains(key) { key = String(key.suffix(2)) }
-        if runTask == nil, let points = gestures[key] {
+        (855,854,r'''    private func checkedSwipe120(video: Bool, horizontal: Bool, small: Bool, forward: Bool, count: Int) async {
+        func finish(_ note: String) {
+            guard !Task.isCancelled else { return }
+            self.setPhase(.idle, status: note)
+            self.appendLog(note)
+            self.scheduleFollowUpIfNeeded()
+        }
+        for index in 0..<count {
+            guard !Task.isCancelled else { return }
+            guard let before = await controller.observe(includeImage: false, annotateSoM: false), !before.keyboard else {
+                finish("屏幕不可读或键盘已打开，停止滑动"); return
+            }
+            let app = before.appHint.lowercased()
+            let instagram = app.contains("instagram")
+            let facebook = app.contains("facebook") || app.contains("reels")
+            let douyin = app.contains("抖音") || app.contains("aweme")
+            let tiktok = app.contains("tiktok") || app.contains("musical.ly")
+            let shortVideo = video || (!horizontal && !small && (douyin || tiktok || app.contains("reels")))
+            func anchors(_ obs: ScreenObservation) -> [String:Int] {
+                var out = [String:Int]()
+                var duplicate = Set<String>()
+                for el in obs.elements {
+                    let s = el.label.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !s.isEmpty, (110...890).contains(el.gridY), el.gridX < 840 else { continue }
+                    let id = el.identifier.lowercased()
+                    if shortVideo {
+                        let tagged = ["author","username","nickname","caption","video_title"].contains { id.contains($0) }
+                        guard (el.source == .axTree && tagged) || (s.hasPrefix("@") && el.gridY > 480 && s.count > 2) else { continue }
+                    } else {
+                        guard el.source == .axTree, s.count > 1 else { continue }
+                    }
+                    if out[s] != nil { duplicate.insert(s) }
+                    out[s] = horizontal ? el.gridX : el.gridY
+                }
+                for label in duplicate { out.removeValue(forKey: label) }
+                return out
+            }
+            let old = anchors(before)
+            var verified = false
+            for attempt in 0...1 {
+                let axis = max(1, horizontal ? before.width : before.height)
+                let ratio = Double(before.width) / Double(max(1,before.height))
+                let half = small ? 75 : horizontal ? 288 : instagram ? 225 : facebook ? 215 : tiktok ? 250 : douyin ? 245 : 235
+                let delta = (half + (attempt == 0 ? 0 : 35)) * (forward ? 1 : -1)
+                let center = horizontal ? 475 : 470
+                let duration = (small ? 365 : shortVideo ? 215 : 275) + min(45,axis/80) - 40 * attempt
+                let lanes = horizontal ? [425,385,500,550] : [ratio < 0.6 ? 390 : 450, 520, 320, 610]
+                guard let lane = lanes.first(where: { lane in
+                    !before.elements.contains { e in
+                        guard e.clickable || e.editable else { return false }
+                        let start = CGPoint(x: CGFloat(horizontal ? center + delta : lane)/1000,
+                                            y: CGFloat(horizontal ? lane : center + delta)/1000)
+                        return e.box.width < 0.85 && e.box.insetBy(dx: -0.02, dy: -0.02).contains(start)
+                    }
+                }) else { finish("没有安全滑动位置"); return }
+                let p = horizontal ? [center+delta,lane,center-delta,lane,duration] : [lane,center+delta,lane,center-delta,duration]
+                guard !Task.isCancelled, sessionActive, controller.isReady else { finish("连接已中断"); return }
+                let result = await controller.execute(Cmd(verb: "swipe", nums: p, raw: "swipe " + p.map { String($0) }.joined(separator:" ")), observation: before)
+                guard result.ok else { finish("滑动发送失败"); return }
+                try? await Task.sleep(for: .milliseconds(shortVideo ? 600 : 420))
+                guard !Task.isCancelled, let a = await controller.readFreshScreen() else { finish("无法验证滑动"); return }
+                try? await Task.sleep(for: .milliseconds(240))
+                guard !Task.isCancelled, let b = await controller.readFreshScreen(),
+                      a.appHint == before.appHint, b.appHint == before.appHint, !b.keyboard else {
+                    finish("页面环境变化，已停止"); return
+                }
+                let first = anchors(a), last = anchors(b)
+                let shared = Set(first.keys).intersection(last.keys)
+                guard !old.isEmpty, !shared.isEmpty else { finish("已发出滑动，缺少可靠标记，无法确认"); return }
+                if shortVideo {
+                    verified = shared.isDisjoint(with: old.keys) && Set(old.keys).isDisjoint(with: last.keys)
+                } else {
+                    let moved = shared.filter { name in
+                        guard let pos = old[name], let x = first[name], let y = last[name] else { return false }
+                        return abs(x-y) < 24 && (pos-y)*(forward ? 1 : -1) > 35
+                    }
+                    verified = !moved.isEmpty
+                }
+                if verified { break }
+                let hasTitle = before.elements.contains { e in
+                    let id = e.identifier.lowercased()
+                    return e.source == .axTree && (id.contains("video_title") || id.contains("caption")) && old[e.label] != nil
+                }
+                guard (!shortVideo || hasTitle), old.count >= 2, old == first, first == last else {
+                    finish("未能确认翻页，已验证 \(index) 条，停止以免多刷"); return
+                }
+            }
+            guard verified else { finish("重试后页面仍未移动"); return }
+        }
+        finish("已验证 \(count) 次滑动")
+    }
+'''),
+        (618,617,r'''        let key = text.trimmingCharacters(in: .punctuationCharacters)
+        if key == "停止滑动" {
+            quickTask?.cancel()
+            quickTask = nil
+            if runTask == nil { setPhase(.idle, status: "已停止滑动"); scheduleFollowUpIfNeeded() }
+            return
+        }
+        let next = ["下一条视频","下一条","下一个","下一个视频","连续刷五条","连续刷5条"]
+        let prev = ["上一条视频","上一条","上一个","上一个视频"]
+        let video = next.contains(key) || prev.contains(key)
+        let small = ["往下看一点","往上看一点"].contains(key)
+        let horizontal = ["向左滑","向右滑","左滑","右滑","往左滑","往右滑"].contains(key)
+        let vertical = ["向上滑","向下滑","上滑","下滑","往上滑","往下滑"].contains(key)
+        if video || small || horizontal || vertical {
+            guard runTask == nil else { flashStatus("请先暂停当前任务"); return }
+            let forward = next.contains(key) || key.hasSuffix("上滑") || key.hasSuffix("左滑") || key == "往下看一点"
+            let count = key.hasPrefix("连续") ? 5 : 1
             runDeviceQuickCommand(label: key) { agent in
-                let raw = "swipe " + points.map { String($0) }.joined(separator: " ")
-                _ = await agent.controller.execute(Cmd(verb: "swipe", nums: points.map { Int($0) }, raw: raw), observation: nil)
+                await agent.checkedSwipe120(video: video, horizontal: horizontal, small: small, forward: forward, count: count)
             }
             return
         }'''),
