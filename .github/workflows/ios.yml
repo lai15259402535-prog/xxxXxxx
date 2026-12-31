@@ -64,7 +64,7 @@ jobs:
         run: |
           cd PhoneDive-Pro-2.0.0/ios
           xcodegen generate --spec project.yml
-          xcodebuild -skipMacroValidation -quiet -project PhoneDive.xcodeproj -scheme PhoneDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=2.0.0 CURRENT_PROJECT_VERSION=200 build
+          xcodebuild -skipMacroValidation -project PhoneDive.xcodeproj -scheme PhoneDive -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=2.0.0 CURRENT_PROJECT_VERSION=200 SWIFT_COMPILATION_MODE=singlefile COMPILER_INDEX_STORE_ENABLE=NO build
           cd "$GITHUB_WORKSPACE"
           mkdir Payload
           ditto "$RUNNER_TEMP/DD/Build/Products/Release-iphoneos/PhoneDive.app" Payload/PhoneDive.app
