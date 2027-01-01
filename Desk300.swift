@@ -40,8 +40,12 @@ enum Issue300: LocalizedError {
     @Published private(set) var entries: [Card300] = []
     @Published var problem: String?
     private var locked = false
-    private let url = URL.applicationSupportDirectory.appendingPathComponent("Desk300.json")
-    private init() {
+    #if DESK_TESTS
+    static func temporary(_ url: URL) -> Shelf300 { Shelf300(url: url) }
+    #endif
+    private let url: URL
+    private init(url: URL = URL.applicationSupportDirectory.appendingPathComponent("Desk300.json")) {
+        self.url = url
         if FileManager.default.fileExists(atPath: url.path) {
             do { entries = try JSONDecoder().decode([Card300].self, from: Data(contentsOf: url)) }
             catch { locked = true; problem = "读取失败，已保护原文件。请解锁后重启应用。" }
@@ -66,13 +70,19 @@ enum Issue300: LocalizedError {
             if data.count > 16000000 { throw Issue300.invalid("资料总量超过 16 MB，请先精简") }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: [.atomic, .completeFileProtection])
+            cache = nil
             entries = cards
             return true
         } catch { problem = error.localizedDescription; return false }
     }
+    private var cache: (query: String, clients: Bool, results: [Hit300])?
     private func hits(_ query: String, clients: Bool) -> [Hit300] {
-        let q = String(query.lowercased().prefix(300))
+        let q = String(query.prefix(300)).lowercased()
+        if let cache, cache.query == q && cache.clients == clients { return cache.results }
         var words = Set(q.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
+        let codes = q.split { !$0.isASCII || !($0.isLetter || $0.isNumber) }.map(String.init)
+        words.formUnion(codes.filter { $0.count >= 2 })
+        let models = codes.filter { $0.contains(where: { $0.isNumber }) && $0.contains(where: { $0.isLetter }) }
         for part in Array(words) where part.contains(where: { !$0.isASCII }) {
             words.formUnion(zip(part, part.dropFirst()).map { String($0.0) + String($0.1) })
         }
@@ -81,13 +91,26 @@ enum Issue300: LocalizedError {
         var best: [Hit300] = []
         for card in entries where card.enabled && (card.kind == .doc || (clients && card.kind == .client)) {
             let title = card.title.lowercased()
-            if card.kind == .client && !q.contains(title) { continue }
+            if card.kind == .client {
+                let parts = q.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                let match = title.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+                    ? parts.contains(title) || q.contains("客户" + title + " ") || q.hasSuffix("客户" + title)
+                    : q.contains(title)
+                if !match { continue }
+            }
             let boost = q.contains(title) ? 20 : 0
             var rest = card.body[...]
             var top: Hit300?
             while !rest.isEmpty {
                 let passage = String(rest.prefix(480))
                 let lower = passage.lowercased()
+                if card.kind == .doc && !models.isEmpty {
+                    let tokens = (title + " " + lower).split { !$0.isASCII || !($0.isLetter || $0.isNumber) }
+                    if !models.contains(where: { code in tokens.contains(where: { $0 == code }) }) {
+                        rest = rest.dropFirst(420)
+                        continue
+                    }
+                }
                 var score = boost
                 for word in words {
                     if title.contains(word) { score += 3 }
@@ -99,7 +122,9 @@ enum Issue300: LocalizedError {
             }
             if let top { best.append(top) }
         }
-        return Array(best.sorted { $0.score > $1.score }.prefix(3))
+        let results = Array(best.sorted { $0.score > $1.score }.prefix(3))
+        cache = (q, clients, results)
+        return results
     }
     func local(_ text: String) -> String? {
         guard text.hasPrefix("查知识库") else { return nil }
@@ -200,7 +225,7 @@ struct Desk300: View {
                     if reading { ProgressView("正在读取…") }
                 } footer: {
                     switch tab {
-                    case .doc: Text("支持文字 PDF、TXT、CSV 和图片识字。可在首页输入“查知识库 A100”。")
+                    case .doc: Text("支持文字 PDF、TXT、CSV 和图片识字。开启自动引用后，右滑资料可填入标题。可在首页输入“查知识库 A100”。")
                     case .skill: Text("点击编辑，向右滑动填入首页，或输入“启动技能 外语回复”。")
                     case .note: Text("将常用偏好写在正文。启用后按最近编辑顺序引用前五条。")
                     case .client: Text("按跟进日期排序，红色表示已到期。可搜索客户名或阶段。")
@@ -224,6 +249,9 @@ struct Desk300: View {
                         }.buttonStyle(.plain)
                         .swipeActions { Button("删除", role: .destructive) { pending = card } }
                         .swipeActions(edge: .leading) {
+                            if card.enabled && card.kind == .doc {
+                                Button("引用") { fill("根据知识库《" + card.title + "》，"); dismiss() }.tint(.teal)
+                            }
                             if card.enabled && card.kind == .skill {
                                 Button("填入") { fill(card.body); dismiss() }.tint(.teal)
                             }

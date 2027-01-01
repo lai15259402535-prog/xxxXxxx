@@ -28,6 +28,11 @@ jobs:
         with:
           name: source-patch
           path: PhoneDive-3.0.0.patch
+      - name: Test local retrieval and privacy
+        run: |
+          sed -e '/^private func read300/,$d' -e "s/, .completeFileProtection//" Desk300.swift > "$RUNNER_TEMP/Core.swift"
+          swiftc -swift-version 6 -D DESK_TESTS "$RUNNER_TEMP/Core.swift" DeskChecks.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
       - name: Build
         env:
           RUSTUP_TOOLCHAIN: 1.95.0
@@ -39,6 +44,10 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
           python3 Scripts/bootstrap.py
+      - name: Test Chinese installed-app matching
+        run: |
+          cd PhoneDive-Pro-3.0.0/ios
+          swift test --filter ChineseInstalledAppMatchingTests
       - uses: actions/cache/restore@v4
         id: native
         with:
