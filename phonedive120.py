@@ -779,23 +779,15 @@ enum Nav210 {
     data=data[:i]+'''    private static let quickIDs = [TypingLayout.pinyin.id, TypingLayout.screen.id, TypingLayout.defaultID]
 
 '''+data[j:]
-    i=data.index('            TextField(t("command.placeholder"), text: $quickCommand)')
-    j=data.index('            Button { submitQuickCommand()',i)
-    data=data[:i]+'''            CommandInput310(value: $quickCommand, focused: $commandFocused,
-                            preferChinese: agent.prefs.keyboardLayoutID == TypingLayout.pinyin.id,
-                            hint: t("command.placeholder"), submit: { submitQuickCommand() })
-                .frame(minHeight: 44, maxHeight: 44)
-                .onChange(of: agent.focusCommandToken) { _, _ in commandFocused = true }
-
-'''+data[j:]
     cv.write_text(data)
     rewrite("ContentView",[
-        ('@FocusState private var commandFocused: Bool','@State private var commandFocused = false'),
+        ('TextField(t("command.placeholder"), text: $quickCommand)', 'TextField(t("command.placeholder"), text: $quickCommand)\n                .frame(minHeight: 44)'),
         ('[TypingLayout.screen] + TypingLayout.layouts','[TypingLayout.pinyin, TypingLayout.screen] + TypingLayout.layouts'),
+        ('$0.name.lowercased().contains(needle) || $0.id.lowercased().contains(needle)', '$0.name.lowercased().contains(needle) || $0.id.lowercased().contains(needle) || ($0.id == TypingLayout.pinyin.id && "中国大陆 中文拼音 简体中文 汉语拼音 pinyin china zh-cn".contains(needle))'),
         ('guard !needle.isEmpty else { return allChoices }','guard !needle.isEmpty else { return allChoices.filter { !Self.quickIDs.contains($0.id) } }'),
         ('TypingLayout.layouts.count), systemImage: "keyboard"','filtered.count), systemImage: "keyboard"'),
         ('let title = isScreen ? t("keyboard.on_screen") : layout.name','let title = isScreen ? "系统屏幕键盘" : layout.name'),
-        ('Text(layout.id)','Text(layout.id == TypingLayout.pinyin.id ? "优先使用已启用的简体中文键盘" : (isScreen ? "跟随系统或微信输入法" : layout.id))'),
+        ('Text(layout.id)','Text(layout.id == TypingLayout.pinyin.id ? "中文拼音 · 中国大陆" : (isScreen ? "跟随系统或微信输入法" : layout.id))'),
         ('Image(systemName: "checkmark.circle.fill").foregroundStyle(accentGreen)\n                }\n            }\n            .padding(.horizontal, 14)\n            .padding(.vertical, 11)', 'Image(systemName: "checkmark.circle.fill").foregroundStyle(accentBlue)\n                }\n            }\n            .padding(.horizontal, 14)\n            .padding(.vertical, 11)'),
         ('Text("PhoneDive · GPLv3")','Text("PhoneDive Pro 3.1.0 · GPLv3")'),
         ('    private var startupSection: some View {','''    private var input310: some View {
@@ -814,7 +806,7 @@ enum Nav210 {
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 Divider().overlay(strokeSubtle)
-                Text("使用拼音前，请在 iPhone 设置 → 通用 → 键盘 → 键盘中添加简体中文拼音。长按地球键可切换输入法。")
+                Text("此选项用于自动输入。手动打字时，长按地球键可切换系统拼音或微信输入法。")
                     .font(.caption).foregroundStyle(textMuted).fixedSize(horizontal: false, vertical: true)
             }.padding(16).diveCard(radius: 22)
         }
@@ -849,69 +841,9 @@ enum Nav210 {
     }
 
     private var startupSection: some View {''')])
-    with cv.open("a") as f:
-        f.write('''
-private final class ChineseField310: UITextField {
-    var preferChinese = false
-    override var textInputMode: UITextInputMode? {
-        if preferChinese, let mode = UITextInputMode.activeInputModes.first(where: {
-            $0.primaryLanguage?.hasPrefix("zh-Hans") == true
-        }) { return mode }
-        return super.textInputMode
-    }
-}
-
-private struct CommandInput310: UIViewRepresentable {
-    @Binding var value: String
-    @Binding var focused: Bool
-    let preferChinese: Bool
-    let hint: String
-    let submit: () -> Void
-
-    @MainActor final class Delegate: NSObject, UITextFieldDelegate {
-        var owner: CommandInput310
-        init(_ owner: CommandInput310) { self.owner = owner }
-        @objc func changed(_ field: UITextField) {
-            if field.markedTextRange == nil { owner.value = field.text ?? "" }
-        }
-        func textFieldDidBeginEditing(_ textField: UITextField) { owner.focused = true }
-        func textFieldDidEndEditing(_ textField: UITextField) {
-            changed(textField)
-            owner.focused = false
-        }
-        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            guard textField.markedTextRange == nil else { return false }
-            changed(textField)
-            owner.submit()
-            return false
-        }
-    }
-    func makeCoordinator() -> Delegate { Delegate(self) }
-    func makeUIView(context: Context) -> ChineseField310 {
-        let field = ChineseField310()
-        field.font = .preferredFont(forTextStyle: .subheadline)
-        field.adjustsFontForContentSizeCategory = true
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        field.returnKeyType = .go
-        field.delegate = context.coordinator
-        field.addTarget(context.coordinator, action: #selector(Delegate.changed(_:)), for: .editingChanged)
-        return field
-    }
-    func updateUIView(_ field: ChineseField310, context: Context) {
-        context.coordinator.owner = self
-        field.placeholder = hint
-        field.preferChinese = preferChinese
-        if field.markedTextRange == nil && field.text != value { field.text = value }
-        if focused && !field.isFirstResponder && field.window != nil {
-            field.becomeFirstResponder()
-        }
-    }
-}
-''')
     data = cv.read_text()
     assert 'compose210' not in data and '键盘输入指令' not in data
-    assert data.count('CommandInput310(value:') == 1
+    assert data.count('TextField(t("command.placeholder"), text: $quickCommand)') == 1
     assert data.index('                        execution310') < data.index('                        aboutSettingsRow')
     assert 'TypingLayout.pinyin, TypingLayout.screen' in data
     git("diff","--check")
