@@ -5,9 +5,11 @@ import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-app = root / ".build/DerivedData/Build/Products/Debug-iphoneos/CellUseDemo.app"
+app = root / ".build/DerivedData/Build/Products/Release-iphoneos/CellUseDemo.app"
 if not app.is_dir() or not (app / "CellUseDemo").is_file():
     raise SystemExit("Compiled CellUseDemo.app not found; run the macOS build first.")
+if list(app.glob("*.debug.dylib")):
+    raise SystemExit("Debug dylibs are not valid in the distributable IPA; build the Release configuration.")
 # DeviceHub used dlopen, so checking only linked frameworks misses regressions.
 # Xcode may put the app code in a debug dylib instead of the main executable.
 for binary in [app / "CellUseDemo", *app.glob("*.dylib")]:

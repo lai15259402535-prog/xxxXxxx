@@ -53,7 +53,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: unsigned-ipa-${{ github.run_number }}
         run: |
-          gh release create "$RELEASE_TAG" .build/cell-use-demo-unsigned.ipa#Skydive-Voice-Pilot-unsigned.ipa \
+          cp .build/cell-use-demo-unsigned.ipa .build/Skydive-Voice-Pilot-unsigned.ipa
+          gh release create "$RELEASE_TAG" .build/Skydive-Voice-Pilot-unsigned.ipa \
             --repo "$GITHUB_REPOSITORY" \
             --title "Skydive Voice Pilot unsigned IPA #$GITHUB_RUN_NUMBER" \
             --notes "Unsigned IPA build. Sign it with your own iOS signing tool before installing."
@@ -68,6 +69,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()
         with:
-          name: unsigned-cell-use-demo
+          name: skydive-voice-pilot-unsigned-ipa
           path: .build/cell-use-demo-unsigned.ipa
           if-no-files-found: error
