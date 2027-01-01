@@ -1,10 +1,10 @@
-# Python 3.9+ · PhoneDive Pro 3.0.0 source preview
+# Python 3.9+ · PhoneDive Pro 3.1.0 source preview
 from pathlib import Path
 import subprocess as sp
 import tempfile
 import os
 rev = "8d2798acd43024428973f0808d12eea89acf6528"
-out = Path.cwd() / "PhoneDive-Pro-3.0.0"
+out = Path.cwd() / "PhoneDive-Pro-3.1.0"
 if out.exists():
     raise SystemExit("目标目录已存在，停止以保护已有文件")
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
@@ -182,13 +182,17 @@ struct Endpoint120: View {
         (1758,1765,r'''            Endpoint120(prefs: agent.prefs, deep: true)'''),
         (1573,1573,r'''                        ForEach(AIProvider.sheetOrder) { p in'''),
         (1569,1569,r'''            sectionTitle("模型（4 家服务商）")'''),
-        (683,684,r'''                        aboutSettingsRow
-                        Toggle("自动批准常规浏览操作", isOn: $routine200)
-                        Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)
-                        Toggle("连续执行至完成或停止", isOn: $continuous120)
-                        Toggle("仅用蓝牙播报", isOn: $bluetooth120)
-                        Text("PhoneDive Pro 3.0.0 · 基于 PhoneDive © Omar Altamimi").font(.caption)'''),
-        (674,674,r''''''),
+        (674,684,r'''                        recoveryHelp
+                            .padding(16)
+                            .diveCard(radius: 22)
+                        input310
+                        startupSection
+                        phoneControlCard
+                        providerSection
+                        voiceSection
+                        advancedSection
+                        execution310
+                        aboutSettingsRow'''),
         (378,380,r'''                }
                 HStack {
                     Button("DeepSeek") { setup120 = true }
@@ -444,13 +448,13 @@ enum Base120 {
         path.write_text(s)
     rewrite("PhoneDivePrefs",[
         ('self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.defaultID','''if !d.bool(forKey:"keyboard210") {
-            d.set(TypingLayout.screen.id, forKey:TypingLayout.preference)
+            d.set(TypingLayout.pinyin.id, forKey:TypingLayout.preference)
             d.set(true, forKey:"keyboard210")
         }
-        self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.screen.id'''),
+        self.keyboardLayoutID = d.string(forKey: TypingLayout.preference) ?? TypingLayout.pinyin.id'''),
         ('as? Int ?? 800','as? Int ?? 500')])
     rewrite("TypingLayout",[
-        ('preference) ?? defaultID','preference) ?? screen.id'),
+        ('preference) ?? defaultID','preference) ?? pinyin.id'),
         ('name: "On-screen keyboard"','name: "简体中文拼音（系统屏幕键盘）"'),
         ('return "To type, tap the keys and suggestions of the keyboard on screen. If none shows, ask the owner to open it."',
          'return "Use the iPhone system on-screen keyboard. For Chinese, select Simplified Chinese–Pinyin in iPhone Settings > General > Keyboard, enter pinyin, and tap the intended Chinese candidate. If that keyboard is unavailable, ask the owner to add it."'),
@@ -503,6 +507,16 @@ enum Base120 {
     assert test_marker in test_data
     test_data=test_data.replace(test_marker,'''@Suite("Chinese installed app matching")
 struct ChineseInstalledAppMatchingTests {
+    @Test("Pinyin is persistent and uses the screen without raw HID strokes")
+    func pinyinLayout() {
+        let chosen = TypingLayout.selected("zh-Hans-pinyin")
+        #expect(chosen.id == TypingLayout.pinyin.id)
+        #expect(chosen.id != TypingLayout.screen.id)
+        #expect(chosen.usesScreen)
+        #expect(chosen.strokes(for: "nihao") == nil)
+        #expect(chosen.instructions.contains("Pinyin"))
+    }
+
     @Test("Resolves Chinese names against the real installed app list")
     func resolvesInstalledApps() {
         let douyin = AppCatalog.InstalledApp(name: "抖音", bundleID: "local.douyin")
@@ -524,14 +538,8 @@ struct ChineseInstalledAppMatchingTests {
     test_path.write_text(test_data)
     rewrite("ContentView",[
         ('@State private var quickCommand = ""','''@State private var quickCommand = ""
-    @State private var compose210 = false
     @AppStorage("onlyMoney210") private var onlyMoney210 = false
     @AppStorage("island210") private var island210 = true'''),
-        ('                        headerBar','''                        headerBar
-                        Button { compose210 = true } label: {
-                            Label("键盘输入指令", systemImage:"keyboard").frame(maxWidth:.infinity,minHeight:38)
-                        }.buttonStyle(.bordered).disabled(needsOnboarding || agent.starting)'''),
-        ('.sheet(isPresented: $showPairingSheet,','.sheet(isPresented: $compose210) { Composer210 { agent.handle($0) } }\n        .sheet(isPresented: $showPairingSheet,'),
         ('@State private var address = ""','@State private var address = ""\n    @State private var showModels210 = false'),
         ('if !ids.isEmpty {\n                TextField("搜索模型", text: $search)',r'''Button {
                 if ids.isEmpty { fetch(false) }
@@ -562,45 +570,14 @@ struct ChineseInstalledAppMatchingTests {
             } label: { Text("保存并使用").frame(maxWidth:.infinity,minHeight:38) }.buttonStyle'''),
         ('backup = deep ? "" : prefs.openrouterBackupModel','backup = deep ? "" : prefs.openrouterBackupModel\n            if !key.isEmpty && Base120.parse(address) != nil { fetch(false) }'),
         ('if key.count >= 12','if key.count >= 6'),
-        ('Toggle("自动批准常规浏览操作", isOn: $routine200)','''Toggle("实时活动显示指令摘要", isOn: $island210)
-                        Text("锁屏也可能显示指令。处理私人消息时可关闭。").font(.caption)
-                        Toggle("仅资金操作需应用确认", isOn:$onlyMoney210)
-                        Text("开启后会自动发送、发布和删除。资金类按文字识别，可能漏判。系统授权仍由你处理。").font(.caption)
-                        if !onlyMoney210 { Toggle("自动批准常规浏览操作", isOn: $routine200) }'''),
-        ('Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)',''),
         ('ForEach([800, 1200, 1800, 2500]', 'ForEach([500, 800, 1200, 1800]'),
-        ('Text(t("keyboard.title"))','Text("输入方式（推荐系统屏幕键盘）")'),
-        ('Text(t("keyboard.hint"))','Text("中文输入优先使用系统键盘或微信输入法。此设置只调整自动打字方式，不切换系统输入法。")'),
         ('Text(t("about.screen_title"))','Text("开源许可与署名")'),
         ('Text(t("about.row_sub"))','Text("PhoneDive · GPLv3")'),
         ('Text(t("about.bio"))','Text("原始项目与许可证")'),
         ('.scrollDismissesKeyboard(.interactively)', '.scrollDismissesKeyboard(.never)'),
-        ('TextField(t("command.placeholder"), text: $quickCommand)','TextField(t("command.placeholder"), text: $quickCommand)\n                .frame(minHeight:44).contentShape(Rectangle()).onTapGesture { commandFocused = true }'),
         ('.task { await updates.check() }',''),
         ('Task { await updates.check() }',''),
-        ('struct Endpoint120: View {',r'''private struct Composer210: View {
-    let send: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var focused: Bool
-    @State private var draft = ""
-    var body: some View {
-        NavigationStack {
-            VStack {
-                TextEditor(text:$draft).focused($focused).padding(8)
-                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius:14))
-                HStack {
-                    Button("粘贴") { if let s = UIPasteboard.general.string { draft += s } }
-                    Spacer()
-                    Button("发送指令") { let value = draft; dismiss(); send(value) }
-                        .buttonStyle(.borderedProminent).disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }
-            }.padding().navigationTitle("输入指令").toolbar { Button("取消") { dismiss() } }
-            .task { try? await Task.sleep(for:.milliseconds(200)); focused = true }
-        }
-    }
-}
-
-struct Endpoint120: View {''')])
+    ])
     cv=app/'ContentView.swift'
     data=cv.read_text()
     i=data.index('    private var followDeveloperBanner:')
@@ -614,7 +591,7 @@ struct Endpoint120: View {''')])
     rewrite("Planners",[('if s.hasSuffix("/chat/completions")','if s.hasSuffix("/models") { s.removeLast(7) }\n        if s.hasSuffix("/chat/completions")')])
     rewrite("VisionEngine",[('frame: CGImage, annotate: Bool)', 'frame: CGImage, annotate: Bool, fast210: Bool = false)'),('maxDim: 960, quality: 0.78, elements: marks','maxDim: fast210 ? 768 : 960, quality: fast210 ? 0.65 : 0.78, elements: marks')])
     rewrite("PhoneController",[('tunnelConnected, direct || reachable() == nil','tunnelConnected, direct || lastNetworkKind == .cellular || reachable() == nil'),
-        ('let ambiguous = layout.id == TypingLayout.defaultID','if password && layout.id == TypingLayout.screen.id { throw TypingError.clipboardBlocked }\n        let ambiguous = layout.id == TypingLayout.defaultID'),
+        ('let ambiguous = layout.id == TypingLayout.defaultID','if password && layout.usesScreen { throw TypingError.clipboardBlocked }\n        let ambiguous = layout.id == TypingLayout.defaultID'),
     ])
     rewrite("Prompt",[('enum SafetyGuard {','''enum SafetyGuard {
     static func money210(_ text: String) -> Bool {
@@ -754,15 +731,15 @@ enum Nav210 {
     git("add","-N","ios/PhoneDiveApp/Desk300.swift")
     rewrite("ContentView",[
         ('@State private var quickCommand = ""','@State private var desk300 = false\n    @State private var quickCommand = ""'),
-        ('.sheet(isPresented: $compose210)', '''.sheet(isPresented: $desk300) {
-            Desk300 { command in quickCommand = command; compose210 = false }
+        ('.sheet(isPresented: $showPairingSheet,', '''.sheet(isPresented: $desk300) {
+            Desk300 { command in quickCommand = command }
         }
-        .sheet(isPresented: $compose210)'''),
+        .sheet(isPresented: $showPairingSheet,'''),
         ('                if !finishedPractice {\n                    suggestion(','''                Button { desk300 = true } label: {
                     Label("知识库 · 技能", systemImage: "books.vertical.fill")
                         .font(.subheadline.bold()).padding(.horizontal,12).padding(.vertical,8)
-                        .background(Color.teal.opacity(0.16), in: Capsule())
-                }.foregroundStyle(Color.teal)
+                        .background(accentBlue.opacity(0.16), in: Capsule())
+                }.foregroundStyle(accentBlue)
                 if !finishedPractice {
                     suggestion(''')])
     cv.write_text('\n'.join(l.rstrip() for l in cv.read_text().split('\n')))
@@ -783,6 +760,160 @@ enum Nav210 {
         let key = Nav210.parse(text) ??'''),
         ('liveClient?.sendText(text)\n                if prefs.provider', 'liveClient?.sendText(text + Shelf300.shared.context(text))\n                if prefs.provider'),
         ('appNote: note, conversation: conversation.promptBlock())','appNote: note, conversation: conversation.promptBlock()) + Shelf300.shared.context(task.text)')])
+    rewrite("TypingLayout", [
+        ('name: "简体中文拼音（系统屏幕键盘）"', 'name: "系统屏幕键盘"'),
+        ('    private static func resourceURL()', '''    public static let pinyin = Self(id: "zh-Hans-pinyin", name: "简体中文 · 拼音", keys: [:])
+    public var usesScreen: Bool { id == Self.screen.id || id == Self.pinyin.id }
+
+    private static func resourceURL()'''),
+        ('if id == screen.id { return screen }','if id == pinyin.id { return pinyin }\n        if id == screen.id { return screen }'),
+        ('guard id != Self.screen.id else','guard !usesScreen else'),
+        ('if id == Self.screen.id {','if id == Self.screen.id { return "Use the current on-screen keyboard and verify committed text." }\n        if id == Self.pinyin.id {')])
+    rewrite("PhoneController",[('layout.id != TypingLayout.screen.id,','!layout.usesScreen,')])
+    data = cv.read_text()
+    i=data.index('                VStack(alignment: .leading, spacing: 6) {\n                    Text(t("keyboard.title"))')
+    j=data.index('                Text(t("voice.pause_title"))',i)
+    data=data[:i]+data[j:]
+    i=data.index('    private static let quickIDs = [')
+    j=data.index('    private var allChoices:',i)
+    data=data[:i]+'''    private static let quickIDs = [TypingLayout.pinyin.id, TypingLayout.screen.id, TypingLayout.defaultID]
+
+'''+data[j:]
+    i=data.index('            TextField(t("command.placeholder"), text: $quickCommand)')
+    j=data.index('            Button { submitQuickCommand()',i)
+    data=data[:i]+'''            CommandInput310(value: $quickCommand, focused: $commandFocused,
+                            preferChinese: agent.prefs.keyboardLayoutID == TypingLayout.pinyin.id,
+                            hint: t("command.placeholder"), submit: { submitQuickCommand() })
+                .frame(minHeight: 44, maxHeight: 44)
+                .onChange(of: agent.focusCommandToken) { _, _ in commandFocused = true }
+
+'''+data[j:]
+    cv.write_text(data)
+    rewrite("ContentView",[
+        ('@FocusState private var commandFocused: Bool','@State private var commandFocused = false'),
+        ('[TypingLayout.screen] + TypingLayout.layouts','[TypingLayout.pinyin, TypingLayout.screen] + TypingLayout.layouts'),
+        ('guard !needle.isEmpty else { return allChoices }','guard !needle.isEmpty else { return allChoices.filter { !Self.quickIDs.contains($0.id) } }'),
+        ('TypingLayout.layouts.count), systemImage: "keyboard"','filtered.count), systemImage: "keyboard"'),
+        ('let title = isScreen ? t("keyboard.on_screen") : layout.name','let title = isScreen ? "系统屏幕键盘" : layout.name'),
+        ('Text(layout.id)','Text(layout.id == TypingLayout.pinyin.id ? "优先使用已启用的简体中文键盘" : (isScreen ? "跟随系统或微信输入法" : layout.id))'),
+        ('Image(systemName: "checkmark.circle.fill").foregroundStyle(accentGreen)\n                }\n            }\n            .padding(.horizontal, 14)\n            .padding(.vertical, 11)', 'Image(systemName: "checkmark.circle.fill").foregroundStyle(accentBlue)\n                }\n            }\n            .padding(.horizontal, 14)\n            .padding(.vertical, 11)'),
+        ('Text("PhoneDive · GPLv3")','Text("PhoneDive Pro 3.1.0 · GPLv3")'),
+        ('    private var startupSection: some View {','''    private var input310: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("键盘与输入")
+            VStack(alignment: .leading, spacing: 10) {
+                Button { showKeyboardLayoutSheet = true } label: {
+                    HStack(spacing: 8) {
+                        Text("输入方式").foregroundStyle(textPrimary)
+                        Spacer()
+                        Text(TypingLayout.selected(agent.prefs.keyboardLayoutID).name)
+                            .multilineTextAlignment(.trailing)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .foregroundStyle(accentBlue).font(.subheadline)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Divider().overlay(strokeSubtle)
+                Text("使用拼音前，请在 iPhone 设置 → 通用 → 键盘 → 键盘中添加简体中文拼音。长按地球键可切换输入法。")
+                    .font(.caption).foregroundStyle(textMuted).fixedSize(horizontal: false, vertical: true)
+            }.padding(16).diveCard(radius: 22)
+        }
+    }
+
+    private func option310(_ label: String, _ detail: String, _ flag: Binding<Bool>) -> some View {
+        Toggle(isOn: flag) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label).font(.subheadline).foregroundStyle(textPrimary)
+                Text(detail).font(.caption).foregroundStyle(textMuted).fixedSize(horizontal: false, vertical: true)
+            }
+        }.tint(accentBlue).frame(minHeight: 44)
+    }
+
+    private var execution310: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("执行与权限")
+            VStack(spacing: 10) {
+                option310("仅用蓝牙播报", "未连接蓝牙时暂停语音播报。", $bluetooth120)
+                Divider().overlay(strokeSubtle)
+                option310("实时活动显示指令摘要", "锁屏也可能显示指令，处理私人消息时可关闭。", $island210)
+                Divider().overlay(strokeSubtle)
+                option310("连续执行至完成或停止", "任务运行中可下达停止指令。", $continuous120)
+                Divider().overlay(strokeSubtle)
+                if !onlyMoney210 {
+                    option310("自动批准常规浏览操作", "仅适用于翻页、返回和浏览等操作。", $routine200)
+                    Divider().overlay(strokeSubtle)
+                }
+                option310("仅资金操作需应用确认", "开启后可自动发送、发布和删除。资金操作靠文字识别，可能漏判。系统授权仍由你处理。", $onlyMoney210)
+            }.padding(16).diveCard(radius: 22)
+        }
+    }
+
+    private var startupSection: some View {''')])
+    with cv.open("a") as f:
+        f.write('''
+private final class ChineseField310: UITextField {
+    var preferChinese = false
+    override var textInputMode: UITextInputMode? {
+        if preferChinese, let mode = UITextInputMode.activeInputModes.first(where: {
+            $0.primaryLanguage?.hasPrefix("zh-Hans") == true
+        }) { return mode }
+        return super.textInputMode
+    }
+}
+
+private struct CommandInput310: UIViewRepresentable {
+    @Binding var value: String
+    @Binding var focused: Bool
+    let preferChinese: Bool
+    let hint: String
+    let submit: () -> Void
+
+    @MainActor final class Delegate: NSObject, UITextFieldDelegate {
+        var owner: CommandInput310
+        init(_ owner: CommandInput310) { self.owner = owner }
+        @objc func changed(_ field: UITextField) {
+            if field.markedTextRange == nil { owner.value = field.text ?? "" }
+        }
+        func textFieldDidBeginEditing(_ textField: UITextField) { owner.focused = true }
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            changed(textField)
+            owner.focused = false
+        }
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            guard textField.markedTextRange == nil else { return false }
+            changed(textField)
+            owner.submit()
+            return false
+        }
+    }
+    func makeCoordinator() -> Delegate { Delegate(self) }
+    func makeUIView(context: Context) -> ChineseField310 {
+        let field = ChineseField310()
+        field.font = .preferredFont(forTextStyle: .subheadline)
+        field.adjustsFontForContentSizeCategory = true
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.returnKeyType = .go
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Delegate.changed(_:)), for: .editingChanged)
+        return field
+    }
+    func updateUIView(_ field: ChineseField310, context: Context) {
+        context.coordinator.owner = self
+        field.placeholder = hint
+        field.preferChinese = preferChinese
+        if field.markedTextRange == nil && field.text != value { field.text = value }
+        if focused && !field.isFirstResponder && field.window != nil {
+            field.becomeFirstResponder()
+        }
+    }
+}
+''')
+    data = cv.read_text()
+    assert 'compose210' not in data and '键盘输入指令' not in data
+    assert data.count('CommandInput310(value:') == 1
+    assert data.index('                        execution310') < data.index('                        aboutSettingsRow')
+    assert 'TypingLayout.pinyin, TypingLayout.screen' in data
     git("diff","--check")
     print(git("diff","--stat").decode())
     os.rename(root,out)
