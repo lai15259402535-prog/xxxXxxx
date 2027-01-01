@@ -20,17 +20,13 @@ struct GlideModelProfile: Sendable {
     var providerName: String { provider.title + " · " + model }
 }
 
-struct GlideSavedCustomProfile: Codable, Identifiable, Sendable {
-    let id: UUID
-    var name: String
-    var endpoint: String
-    var model: String
-}
+typealias GlideSavedCustomProfile = CustomModelProfile
 
 enum GlideModelConnections {
     private static let service = (Bundle.main.bundleIdentifier ?? "Skydive") + ".model-providers"
-    private static let customProfilesKey = "glide.model-provider.custom.profiles"
-    private static let selectedCustomProfileKey = "glide.model-provider.custom.selected"
+    private static var customProfileStore: CustomModelProfileStore {
+        CustomModelProfileStore(vault: GlideModelKeychainVault())
+    }
 
     static func savedEndpoint(for provider: GlideModelProvider) -> String {
         UserDefaults.standard.string(forKey: endpointKey(provider)) ?? provider.defaultEndpoint
@@ -63,34 +59,29 @@ enum GlideModelConnections {
     }
 
     static func savedCustomProfiles() throws -> [GlideSavedCustomProfile] {
-        if let data = UserDefaults.standard.data(forKey: customProfilesKey) {
-            return try JSONDecoder().decode([GlideSavedCustomProfile].self, from: data)
-        }
+        let store = customProfileStore
+        if store.hasStoredProfiles { return try store.loadProfiles() }
         let legacyModel = savedModel(for: .custom).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !legacyModel.isEmpty, let legacyKey = try readKey(for: .custom), !legacyKey.isEmpty else { return [] }
         let migrated = GlideSavedCustomProfile(
-            id: UUID(),
             name: legacyModel,
             endpoint: savedEndpoint(for: .custom),
             model: legacyModel
         )
-        try writeKey(legacyKey, account: customAccount(migrated.id))
-        try storeCustomProfiles([migrated])
-        UserDefaults.standard.set(migrated.id.uuidString, forKey: selectedCustomProfileKey)
-        return [migrated]
+        return try store.migrateLegacy(profile: migrated, apiKey: legacyKey)
     }
 
     static func selectedCustomProfileID() -> UUID? {
-        UserDefaults.standard.string(forKey: selectedCustomProfileKey).flatMap(UUID.init(uuidString:))
+        customProfileStore.selectedProfileID()
     }
 
     static func selectCustomProfile(_ id: UUID?) {
-        UserDefaults.standard.set(id?.uuidString, forKey: selectedCustomProfileKey)
+        customProfileStore.select(id)
     }
 
     static func customProfile(id: UUID) throws -> GlideModelProfile? {
         guard let saved = try savedCustomProfiles().first(where: { $0.id == id }),
-              let key = try readKey(account: customAccount(id)), !key.isEmpty else { return nil }
+              let key = try customProfileStore.apiKey(for: id), !key.isEmpty else { return nil }
         return GlideModelProfile(
             provider: .custom,
             endpoint: try CompatibleModelEndpoint(saved.endpoint),
@@ -113,27 +104,11 @@ enum GlideModelConnections {
             endpoint: parsed.baseURL.absoluteString,
             model: selectedModel
         )
-        var profiles = try savedCustomProfiles()
-        if let index = profiles.firstIndex(where: { $0.id == profileID }) {
-            profiles[index] = saved
-        } else {
-            profiles.append(saved)
-        }
-        try writeKey(selectedKey, account: customAccount(profileID))
-        try storeCustomProfiles(profiles)
-        selectCustomProfile(profileID)
-        return profileID
+        return try customProfileStore.save(profile: saved, apiKey: selectedKey)
     }
 
     static func deleteCustomProfile(id: UUID) throws {
-        var profiles = try savedCustomProfiles()
-        profiles.removeAll { $0.id == id }
-        try storeCustomProfiles(profiles)
-        let status = SecItemDelete(query(account: customAccount(id)) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw ConnectionError.keychain(status)
-        }
-        if selectedCustomProfileID() == id { selectCustomProfile(profiles.first?.id) }
+        try customProfileStore.delete(id: id)
     }
 
     static func fetchModels(endpoint: CompatibleModelEndpoint, apiKey: String) async throws -> [String] {
@@ -163,8 +138,6 @@ enum GlideModelConnections {
 
     private static func account(_ provider: GlideModelProvider) -> String { provider.rawValue }
 
-    private static func customAccount(_ id: UUID) -> String { "custom.\(id.uuidString)" }
-
     private static func query(account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
@@ -179,7 +152,7 @@ enum GlideModelConnections {
         try readKey(account: account(provider))
     }
 
-    private static func readKey(account: String) throws -> String? {
+    static func readKey(account: String) throws -> String? {
         var attributes = query(account: account)
         attributes[kSecReturnData as String] = true
         var item: CFTypeRef?
@@ -196,7 +169,7 @@ enum GlideModelConnections {
         try writeKey(key, account: account(provider))
     }
 
-    private static func writeKey(_ key: String, account: String) throws {
+    static func writeKey(_ key: String, account: String) throws {
         let values: [String: Any] = [
             kSecValueData as String: Data(key.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -208,8 +181,11 @@ enum GlideModelConnections {
         guard status == errSecSuccess else { throw ConnectionError.keychain(status) }
     }
 
-    private static func storeCustomProfiles(_ profiles: [GlideSavedCustomProfile]) throws {
-        UserDefaults.standard.set(try JSONEncoder().encode(profiles), forKey: customProfilesKey)
+    static func deleteKey(account: String) throws {
+        let status = SecItemDelete(query(account: account) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw ConnectionError.keychain(status)
+        }
     }
 
     enum ConnectionError: LocalizedError {
@@ -226,6 +202,20 @@ enum GlideModelConnections {
             case .keychain: String(localized: "Couldn’t securely save or read the API key.")
             }
         }
+    }
+}
+
+private struct GlideModelKeychainVault: ModelAPIKeyVault {
+    func readKey(account: String) throws -> String? {
+        try GlideModelConnections.readKey(account: account)
+    }
+
+    func writeKey(_ key: String, account: String) throws {
+        try GlideModelConnections.writeKey(key, account: account)
+    }
+
+    func deleteKey(account: String) throws {
+        try GlideModelConnections.deleteKey(account: account)
     }
 }
 
@@ -269,63 +259,6 @@ struct GlideModelEndpointEditor: View {
                             }
                         }
 
-                        private enum GlideProviderSettingsMode: String, CaseIterable, Identifiable {
-                            case deepSeek, custom, geminiLive
-
-                            var id: String { rawValue }
-                            var title: LocalizedStringKey {
-                                switch self {
-                                case .deepSeek: "DeepSeek"
-                                case .custom: "Custom API"
-                                case .geminiLive: "Gemini Live"
-                                }
-                            }
-                        }
-
-                        struct GlideProviderSettingsView: View {
-                            @State private var provider = GlideProviderSettingsMode.deepSeek
-                            @State private var configured = false
-                            @State private var selectedCustomProfileID = GlideModelConnections.selectedCustomProfileID()
-
-                            var body: some View {
-                                Form {
-                                    Section {
-                                        Picker("Provider", selection: $provider) {
-                                            ForEach(GlideProviderSettingsMode.allCases) { mode in
-                                                Text(mode.title).tag(mode)
-                                            }
-                                        }
-                                    }
-                                    Section("Model connection") {
-                                        providerEditor
-                                            .id(provider.id)
-                                    } footer: {
-                                        Text("Configure models here. When starting a task, choose the provider in Phone control → Other controls.")
-                                    }
-                                }
-                                .navigationTitle("Models & APIs")
-                                .navigationBarTitleDisplayMode(.inline)
-                            }
-
-                            @ViewBuilder private var providerEditor: some View {
-                                switch provider {
-                                case .deepSeek:
-                                    GlideModelEndpointEditor(
-                                        provider: .deepSeek,
-                                        configured: $configured,
-                                        selectedCustomProfileID: $selectedCustomProfileID
-                                    )
-                                case .custom:
-                                    GlideModelEndpointEditor(
-                                        provider: .custom,
-                                        configured: $configured,
-                                        selectedCustomProfileID: $selectedCustomProfileID
-                                    )
-                                case .geminiLive:
-                                    GeminiLiveSettingsEditor(configured: $configured)
-                                }
-                            }
-                        }
                     }
                     Button {
                         beginNewProfile()
@@ -560,6 +493,64 @@ struct GlideModelEndpointEditor: View {
             configured = false
             message = error.localizedDescription
             showingError = true
+        }
+    }
+}
+
+private enum GlideProviderSettingsMode: String, CaseIterable, Identifiable {
+    case deepSeek, custom, geminiLive
+
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self {
+        case .deepSeek: "DeepSeek"
+        case .custom: "Custom API"
+        case .geminiLive: "Gemini Live"
+        }
+    }
+}
+
+struct GlideProviderSettingsView: View {
+    @State private var provider = GlideProviderSettingsMode.deepSeek
+    @State private var configured = false
+    @State private var selectedCustomProfileID = GlideModelConnections.selectedCustomProfileID()
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Provider", selection: $provider) {
+                    ForEach(GlideProviderSettingsMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+            }
+            Section("Model connection") {
+                providerEditor
+                    .id(provider.id)
+            } footer: {
+                Text("Configure models here. When starting a task, choose the provider in Phone control → Other controls.")
+            }
+        }
+        .navigationTitle("Models & APIs")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var providerEditor: some View {
+        switch provider {
+        case .deepSeek:
+            GlideModelEndpointEditor(
+                provider: .deepSeek,
+                configured: $configured,
+                selectedCustomProfileID: $selectedCustomProfileID
+            )
+        case .custom:
+            GlideModelEndpointEditor(
+                provider: .custom,
+                configured: $configured,
+                selectedCustomProfileID: $selectedCustomProfileID
+            )
+        case .geminiLive:
+            GeminiLiveSettingsEditor(configured: $configured)
         }
     }
 }
