@@ -1,10 +1,10 @@
-# Python 3.9+ · PhoneDive Pro 2.1.0 source preview
+# Python 3.9+ · PhoneDive Pro 3.0.0 source preview
 from pathlib import Path
 import subprocess as sp
 import tempfile
 import os
 rev = "8d2798acd43024428973f0808d12eea89acf6528"
-out = Path.cwd() / "PhoneDive-Pro-2.1.0"
+out = Path.cwd() / "PhoneDive-Pro-3.0.0"
 if out.exists():
     raise SystemExit("目标目录已存在，停止以保护已有文件")
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
@@ -187,7 +187,7 @@ struct Endpoint120: View {
                         Text("仅批准明确的翻页、返回、浏览等操作。发送、删除与付款仍需确认。").font(.caption)
                         Toggle("连续执行至完成或停止", isOn: $continuous120)
                         Toggle("仅用蓝牙播报", isOn: $bluetooth120)
-                        Text("PhoneDive Pro 2.1.0 · 基于 PhoneDive © Omar Altamimi").font(.caption)'''),
+                        Text("PhoneDive Pro 3.0.0 · 基于 PhoneDive © Omar Altamimi").font(.caption)'''),
         (674,674,r''''''),
         (378,380,r'''                }
                 HStack {
@@ -678,6 +678,39 @@ enum Nav210 {
         ('if let user = state.userText, !user.isEmpty {','if state.confirmQuestion == nil, let user = state.userText, !user.isEmpty {'),
         ('.lineLimit(compact ? 1 : 2)', '.lineLimit(compact ? 2 : 3)'),
         ('Text(question)','Text(question).foregroundStyle(state.statusText == "付款待确认" ? Color.orange : Color.white)')])
+    shutil.copyfile(Path(__file__).parent / 'Desk300.swift', app / 'Desk300.swift')
+    git("add","-N","ios/PhoneDiveApp/Desk300.swift")
+    rewrite("ContentView",[
+        ('@State private var quickCommand = ""','@State private var desk300 = false\n    @State private var quickCommand = ""'),
+        ('.sheet(isPresented: $compose210)', '''.sheet(isPresented: $desk300) {
+            Desk300 { command in quickCommand = command; compose210 = false }
+        }
+        .sheet(isPresented: $compose210)'''),
+        ('                if !finishedPractice {\n                    suggestion(','''                Button { desk300 = true } label: {
+                    Label("知识库 · 技能", systemImage: "books.vertical.fill")
+                        .font(.subheadline.bold()).padding(.horizontal,12).padding(.vertical,8)
+                        .background(Color.teal.opacity(0.16), in: Capsule())
+                }.foregroundStyle(Color.teal)
+                if !finishedPractice {
+                    suggestion(''')])
+    cv.write_text('\n'.join(l.rstrip() for l in cv.read_text().split('\n')))
+    rewrite("PhoneDiveAgent",[
+        ('        let key = Nav210.parse(text) ??', '''        if let answer = Shelf300.shared.local(text) {
+            presentAnswer(answer)
+            scheduleFollowUpIfNeeded()
+            return
+        }
+        if text.hasPrefix("启动技能") {
+            let name = String(text.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            guard let skill = Shelf300.shared.entries.first(where: { $0.kind == .skill && $0.enabled && $0.title == name }) else {
+                flashStatus("未找到已启用的技能")
+                return
+            }
+            text = skill.body
+        }
+        let key = Nav210.parse(text) ??'''),
+        ('liveClient?.sendText(text)\n                if prefs.provider', 'liveClient?.sendText(text + Shelf300.shared.context(text))\n                if prefs.provider'),
+        ('appNote: note, conversation: conversation.promptBlock())','appNote: note, conversation: conversation.promptBlock()) + Shelf300.shared.context(task.text)')])
     git("diff","--check")
     print(git("diff","--stat").decode())
     os.rename(root,out)
