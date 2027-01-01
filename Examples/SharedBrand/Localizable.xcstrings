@@ -5935,6 +5935,18 @@
     "Custom API": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "自定义 API" } } }
     },
+    "Add model": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加模型" } } }
+    },
+    "Add model profile": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加模型配置" } } }
+    },
+    "Delete model profile": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "删除模型配置" } } }
+    },
+    "Delete this model profile?": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定删除此模型配置吗？" } } }
+    },
     "DeepSeek": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "DeepSeek" } } }
     },
@@ -5946,6 +5958,12 @@
     },
     "Model ID": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型 ID" } } }
+    },
+    "Profile name": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "配置名称" } } }
+    },
+    "Saved model profiles": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "已保存的模型配置" } } }
     },
     "No models returned. Enter a model ID manually.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "接口没有返回模型，请手动输入模型 ID。" } } }
@@ -5973,6 +5991,9 @@
     },
     "Save and use": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "保存并使用" } } }
+    },
+    "Update model profile": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新模型配置" } } }
     },
     "Send screenshots to DeepSeek and allow up to 3 actions?": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "要将屏幕截图发送给 DeepSeek 并允许最多执行 3 个操作吗？" } } }

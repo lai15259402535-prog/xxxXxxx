@@ -19,6 +19,7 @@ struct GlidePanel: View {
     @State private var command = String(localized: "Scroll down")
     @State private var key = ""
     @State private var providerConfigured = false
+    @State private var selectedCustomProfileID = GlideModelConnections.selectedCustomProfileID()
     @State private var geminiConfigured = false
     @State private var showConnectionError = false
     @State private var connectionError = ""
@@ -71,7 +72,11 @@ struct GlidePanel: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let provider = mode.provider {
-                GlideModelEndpointEditor(provider: provider, configured: $providerConfigured)
+                GlideModelEndpointEditor(
+                    provider: provider,
+                    configured: $providerConfigured,
+                    selectedCustomProfileID: $selectedCustomProfileID
+                )
                     .id(provider.id)
             } else {
                 HStack {
@@ -148,10 +153,20 @@ struct GlidePanel: View {
         case .openAI:
             model.armGlide(goal: command, key: key.trimmingCharacters(in: .whitespacesAndNewlines))
             key = ""
-        case .deepSeek, .custom:
+        case .deepSeek:
             do {
-                guard let provider = mode.provider,
-                      let profile = try GlideModelConnections.profile(for: provider) else {
+                guard let profile = try GlideModelConnections.profile(for: .deepSeek) else {
+                    throw GlideModelConnections.ConnectionError.incomplete
+                }
+                model.armGlide(goal: command, key: nil, profile: profile)
+            } catch {
+                connectionError = error.localizedDescription
+                showConnectionError = true
+            }
+        case .custom:
+            do {
+                guard let selectedCustomProfileID,
+                      let profile = try GlideModelConnections.customProfile(id: selectedCustomProfileID) else {
                     throw GlideModelConnections.ConnectionError.incomplete
                 }
                 model.armGlide(goal: command, key: nil, profile: profile)
