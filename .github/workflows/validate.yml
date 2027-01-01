@@ -2,7 +2,7 @@ name: Validate cell-use
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, skydive-gemini-live-ipa]
     paths:
       - Runtime/**
       - Examples/**
@@ -32,8 +32,10 @@ jobs:
   ios-build:
     # Compile on GitHub's documented Xcode 27 preview image; no signing secrets.
     # Deliberately opt-in because macOS minutes may count against the account.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/skydive-gemini-live-ipa'
     runs-on: xcode-27
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Prepare build tools
@@ -45,6 +47,16 @@ jobs:
           fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: bash Scripts/build-macos.sh
+      - name: Publish unsigned IPA release
+        if: success() && github.ref == 'refs/heads/skydive-gemini-live-ipa'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: unsigned-ipa-${{ github.run_number }}
+        run: |
+          gh release create "$RELEASE_TAG" .build/cell-use-demo-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Skydive Voice Pilot unsigned IPA #$GITHUB_RUN_NUMBER" \
+            --notes "Unsigned IPA build. Sign it with your own iOS signing tool before installing."
       - name: Preserve synthetic OCR fixture on failure
         if: failure()
         uses: actions/upload-artifact@v4
