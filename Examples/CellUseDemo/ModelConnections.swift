@@ -524,9 +524,11 @@ struct GlideProviderSettingsView: View {
                     }
                 }
             }
-            Section("Model connection") {
+            Section {
                 providerEditor
                     .id(provider.id)
+            } header: {
+                Text("Model connection")
             } footer: {
                 Text("Configure models here. When starting a task, choose the provider in Phone control → Other controls.")
             }
