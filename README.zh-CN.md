@@ -97,7 +97,7 @@ open CellUseDemo.xcodeproj
 
 Skydive 跟随 iPhone 的语言，支持英文和简体中文。翻译都在 [Localizable.xcstrings](Examples/SharedBrand/Localizable.xcstrings) 里，App 和实时活动共用。**其他控制**里的本地模式两种语言都认，例如 “Tap General” 或“点按 通用”。它只能输入较短的 ASCII 文字。
 
-在**手机设置 → 其他控制**的受监督任务中，可以选择 DeepSeek、自定义 OpenAI 兼容 HTTPS 接口或 Gemini Live。自定义接口可以添加并保存多组地址和模型配置，之后自由切换；兼容接口从 `/models` 获取模型。API 密钥保存在 iPhone 钥匙串中。Gemini 只显示支持 `bidiGenerateContent` 的模型；Gemini Live 通过 Google 实时 WebSocket 双向传输麦克风音频和屏幕图像，并语音回复；每次任务最多执行 3 个受监督操作。为避免麦克风音频同时发送给两个服务，Gemini Live 会暂停正在运行的 OpenAI 实时共享；完成后可手动恢复。
+在 Skydive **设置 → 模型与接口**里配置 DeepSeek、Gemini Live 或自定义 OpenAI 兼容 HTTPS 接口。自定义接口可以添加并保存多组地址和模型配置，之后自由切换；兼容接口从 `/models` 获取模型。开始受监督任务时，在**手机控制 → 其他控制**中选择已配置的服务。API 密钥保存在 iPhone 钥匙串中。Gemini 只显示支持 `bidiGenerateContent` 的模型；Gemini Live 通过 Google 实时 WebSocket 双向传输麦克风音频和屏幕图像，并语音回复；每次任务最多执行 3 个受监督操作。为避免麦克风音频同时发送给两个服务，Gemini Live 会暂停正在运行的 OpenAI 实时共享；完成后可手动恢复。
 
 ## 打开 App
 

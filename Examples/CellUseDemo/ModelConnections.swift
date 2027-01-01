@@ -268,6 +268,64 @@ struct GlideModelEndpointEditor: View {
                                 Text(profile.name).tag(Optional(profile.id))
                             }
                         }
+
+                        private enum GlideProviderSettingsMode: String, CaseIterable, Identifiable {
+                            case deepSeek, custom, geminiLive
+
+                            var id: String { rawValue }
+                            var title: LocalizedStringKey {
+                                switch self {
+                                case .deepSeek: "DeepSeek"
+                                case .custom: "Custom API"
+                                case .geminiLive: "Gemini Live"
+                                }
+                            }
+                        }
+
+                        struct GlideProviderSettingsView: View {
+                            @State private var provider = GlideProviderSettingsMode.deepSeek
+                            @State private var configured = false
+                            @State private var selectedCustomProfileID = GlideModelConnections.selectedCustomProfileID()
+
+                            var body: some View {
+                                Form {
+                                    Section {
+                                        Picker("Provider", selection: $provider) {
+                                            ForEach(GlideProviderSettingsMode.allCases) { mode in
+                                                Text(mode.title).tag(mode)
+                                            }
+                                        }
+                                    }
+                                    Section("Model connection") {
+                                        providerEditor
+                                            .id(provider.id)
+                                    } footer: {
+                                        Text("Configure models here. When starting a task, choose the provider in Phone control → Other controls.")
+                                    }
+                                }
+                                .navigationTitle("Models & APIs")
+                                .navigationBarTitleDisplayMode(.inline)
+                            }
+
+                            @ViewBuilder private var providerEditor: some View {
+                                switch provider {
+                                case .deepSeek:
+                                    GlideModelEndpointEditor(
+                                        provider: .deepSeek,
+                                        configured: $configured,
+                                        selectedCustomProfileID: $selectedCustomProfileID
+                                    )
+                                case .custom:
+                                    GlideModelEndpointEditor(
+                                        provider: .custom,
+                                        configured: $configured,
+                                        selectedCustomProfileID: $selectedCustomProfileID
+                                    )
+                                case .geminiLive:
+                                    GeminiLiveSettingsEditor(configured: $configured)
+                                }
+                            }
+                        }
                     }
                     Button {
                         beginNewProfile()

@@ -5989,6 +5989,18 @@
     "Model connection saved.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型连接已保存。" } } }
     },
+    "Models & APIs": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型与接口" } } }
+    },
+    "Model connection": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型连接" } } }
+    },
+    "Provider": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "服务提供方" } } }
+    },
+    "Configure models here. When starting a task, choose the provider in Phone control → Other controls.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "在此配置模型。开始任务时，请在“手机控制 → 其他控制”里选择服务。" } } }
+    },
     "Save and use": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "保存并使用" } } }
     },

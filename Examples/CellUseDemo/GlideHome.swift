@@ -366,7 +366,7 @@ private struct SkydiveSettings: View {
     @State private var logoutError = false
     @State private var destination: Destination?
     private enum Destination: String, Identifiable {
-        case phone, usage
+        case phone, models, usage
         var id: String { rawValue }
     }
 
@@ -376,6 +376,9 @@ private struct SkydiveSettings: View {
                 Section {
                     Button { destination = .phone } label: {
                         Label("Phone control",systemImage:"iphone")
+                    }
+                    Button { destination = .models } label: {
+                        Label("Models & APIs",systemImage:"cpu")
                     }
                     NavigationLink {
                         Form {
@@ -495,6 +498,7 @@ private struct SkydiveSettings: View {
             .sheet(item:$destination) { item in
                 switch item {
                 case .phone: NavigationStack { PhoneSetup(model:model) }
+                case .models: NavigationStack { GlideProviderSettingsView() }
                 case .usage: RunDetails(diagnostics:diagnostics,account:account)
                 }
             }
