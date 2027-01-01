@@ -6052,8 +6052,14 @@
     "Gemini Live could not start this session.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法启动 Gemini 实时语音会话。" } } }
     },
+    "Allow microphone access for Gemini Live.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请允许 Gemini Live 使用麦克风。" } } }
+    },
     "Gemini Live disconnected.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音已断开。" } } }
+    },
+    "Gemini Live is listening.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音已开始聆听。" } } }
     },
     "Gemini Live did not return an action in time.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音未能及时返回操作。" } } }
@@ -6072,6 +6078,9 @@
     },
     "Stream microphone audio and screenshots to Gemini Live and allow up to 3 actions?": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "是否将麦克风音频和屏幕截图实时发送给 Gemini，并允许最多执行 3 个操作？" } } }
+    },
+    "The phone session is no longer ready for Gemini Live.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "手机连接已不可用于 Gemini 实时语音，请重新连接后再试。" } } }
     },
     "If OpenAI live sharing is running, Gemini Live pauses it to keep microphone audio with one provider. Tap Resume afterward.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "若 OpenAI 实时共享正在运行，Gemini Live 会先暂停它，确保麦克风音频只发送给一个服务。任务结束后可点“恢复”。" } } }

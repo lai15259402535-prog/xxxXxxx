@@ -164,10 +164,15 @@ struct GlidePanel: View {
                 guard let profile = try GeminiLiveConnections.profile() else {
                     throw GeminiLiveConnections.ConnectionError.incomplete
                 }
+                model.armGlide(goal: command, key: nil, geminiProfile: profile)
+                guard model.agentRun != nil else {
+                    connectionError = String(localized: "The phone session is no longer ready for Gemini Live.")
+                    showConnectionError = true
+                    return
+                }
                 if SkydiveSession.shared.live.streaming {
                     SkydiveSession.shared.live.pause()
                 }
-                model.armGlide(goal: command, key: nil, geminiProfile: profile)
             } catch {
                 connectionError = error.localizedDescription
                 showConnectionError = true

@@ -46,6 +46,7 @@ enum GeminiLiveConnections {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            if Task.isCancelled { throw CancellationError() }
             throw ConnectionError.requestFailed
         }
         try Task.checkCancellation()

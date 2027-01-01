@@ -45,6 +45,7 @@ final class GeminiLiveAgent: PhoneAgent {
 
     private enum LiveError: LocalizedError {
         case invalidSetup
+        case microphoneDenied
         case connectionClosed
         case actionTimedOut
         case invalidAction
@@ -52,6 +53,7 @@ final class GeminiLiveAgent: PhoneAgent {
         var errorDescription: String? {
             switch self {
             case .invalidSetup: String(localized: "Gemini Live could not start this session.")
+            case .microphoneDenied: String(localized: "Allow microphone access for Gemini Live.")
             case .connectionClosed: String(localized: "Gemini Live disconnected.")
             case .actionTimedOut: String(localized: "Gemini Live did not return an action in time.")
             case .invalidAction: String(localized: "Gemini Live returned an unsupported phone action.")
@@ -143,7 +145,7 @@ final class GeminiLiveAgent: PhoneAgent {
             return PhoneDecision(observation: observation, action: action)
         } catch {
             stop()
-            await update(error.localizedDescription)
+            if !Task.isCancelled { await update(error.localizedDescription) }
             throw error
         }
     }
@@ -151,6 +153,9 @@ final class GeminiLiveAgent: PhoneAgent {
     private func connectIfNeeded() async throws {
         if setupReady { return }
         guard !closed else { throw LiveError.connectionClosed }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            throw LiveError.microphoneDenied
+        }
         guard let url = URL(string: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent") else {
             throw LiveError.invalidSetup
         }
@@ -198,6 +203,7 @@ final class GeminiLiveAgent: PhoneAgent {
             }
         }
         try startAudio()
+        await update(String(localized: "Gemini Live is listening."))
     }
 
     private func waitForAction() async throws -> PhoneAction {
@@ -358,6 +364,10 @@ final class GeminiLiveAgent: PhoneAgent {
         setupReady = false
         setupTimeout?.cancel()
         actionTimeout?.cancel()
+        setupWaiter?.resume(throwing: CancellationError())
+        actionWaiter?.resume(throwing: CancellationError())
+        setupWaiter = nil
+        actionWaiter = nil
         receiver?.cancel()
         writer?.cancel()
         audioWriter?.cancel()
