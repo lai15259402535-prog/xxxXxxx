@@ -5922,6 +5922,159 @@
           }
         }
       }
+    },
+    "API key": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "API 密钥" } } }
+    },
+    "Available models": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "可用模型" } } }
+    },
+    "Choose a vision-capable model. Commands and screenshots are sent to this HTTPS service; brief action narration is spoken aloud.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请选择支持图像输入的模型。命令和屏幕截图会发送到此 HTTPS 服务；模型会语音播报简短的操作说明。" } } }
+    },
+    "Custom API": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "自定义 API" } } }
+    },
+    "DeepSeek": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "DeepSeek" } } }
+    },
+    "HTTPS API base address": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "HTTPS API 基础地址" } } }
+    },
+    "Fetch models": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "获取模型列表" } } }
+    },
+    "Model ID": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型 ID" } } }
+    },
+    "No models returned. Enter a model ID manually.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "接口没有返回模型，请手动输入模型 ID。" } } }
+    },
+    "Model service request failed (HTTP %lld).": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务请求失败（HTTP %lld）。" } } }
+    },
+    "The model service returned an invalid response.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型服务返回了无效响应。" } } }
+    },
+    "Couldn’t securely save or read the API key.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法安全保存或读取 API 密钥。" } } }
+    },
+    "Enter an API key and model.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请输入 API 密钥和模型。" } } }
+    },
+    "Enter a valid HTTPS API address without query parameters.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请输入有效的 HTTPS API 地址，且不要包含查询参数。" } } }
+    },
+    "Models loaded.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型列表已获取。" } } }
+    },
+    "Model connection saved.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "模型连接已保存。" } } }
+    },
+    "Save and use": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "保存并使用" } } }
+    },
+    "Send screenshots to DeepSeek and allow up to 3 actions?": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "要将屏幕截图发送给 DeepSeek 并允许最多执行 3 个操作吗？" } } }
+    },
+    "Send screenshots to the configured model service and allow up to 3 actions?": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "要将屏幕截图发送到已配置的模型服务并允许最多执行 3 个操作吗？" } } }
+    },
+    "Allow on-device speech recognition to dictate a command.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请允许在本机进行语音识别，以听写操作指令。" } } }
+    },
+    "On-device speech recognition is unavailable for this language.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "此语言暂不支持本机语音识别。" } } }
+    },
+    "Allow microphone access to dictate a command.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请允许使用麦克风听写操作指令。" } } }
+    },
+    "Dictate command": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "听写指令" } } }
+    },
+    "Stop dictation": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "停止听写" } } }
+    },
+    "Listening on this iPhone…": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在本机聆听…" } } }
+    },
+    "Gemini Live": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音" } } }
+    },
+    "Type a task, then speak to Gemini Live": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "输入任务，开始后即可与 Gemini 实时对话" } } }
+    },
+    "Gemini Live voice starts with the task": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "启动任务后开始 Gemini 实时语音" } } }
+    },
+    "Gemini API key": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini API 密钥" } } }
+    },
+    "Fetch Gemini Live models": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "获取 Gemini 实时模型" } } }
+    },
+    "Available Gemini Live models": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "可用 Gemini 实时模型" } } }
+    },
+    "Gemini Live model ID": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时模型 ID" } } }
+    },
+    "Gemini Live streams microphone audio and screenshots to Google and can speak back. It can perform up to 3 supervised actions.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini Live 会将麦克风音频和屏幕截图实时发送给 Google，并可语音回复；每次最多执行 3 个受监督操作。" } } }
+    },
+    "Save Gemini Live": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "保存 Gemini 实时语音设置" } } }
+    },
+    "Enter a Gemini API key and Live model.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请输入 Gemini API 密钥和实时模型。" } } }
+    },
+    "Gemini returned an invalid model list.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 返回的模型列表无效。" } } }
+    },
+    "Gemini model discovery failed (HTTP %lld).": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "获取 Gemini 模型失败（HTTP %lld）。" } } }
+    },
+    "Couldn’t reach Gemini to fetch Live models.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法连接 Gemini 获取实时模型。" } } }
+    },
+    "Couldn’t securely save or read the Gemini API key.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法安全保存或读取 Gemini API 密钥。" } } }
+    },
+    "No Gemini Live models returned. Enter a model ID manually.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有发现 Gemini 实时模型，请手动输入模型 ID。" } } }
+    },
+    "Gemini Live models loaded.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "已获取 Gemini 实时模型。" } } }
+    },
+    "Gemini Live settings saved.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音设置已保存。" } } }
+    },
+    "Gemini Live could not start this session.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法启动 Gemini 实时语音会话。" } } }
+    },
+    "Gemini Live disconnected.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音已断开。" } } }
+    },
+    "Gemini Live did not return an action in time.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音未能及时返回操作。" } } }
+    },
+    "Gemini Live returned an unsupported phone action.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音返回了不支持的手机操作。" } } }
+    },
+    "Gemini Live returned an error.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Gemini 实时语音返回错误。" } } }
+    },
+    "You said: %lld": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "你说：%@" } } }
+    },
+    "Three actions reached. Check the result.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "已达到 3 个操作上限，请检查结果。" } } }
+    },
+    "Stream microphone audio and screenshots to Gemini Live and allow up to 3 actions?": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "是否将麦克风音频和屏幕截图实时发送给 Gemini，并允许最多执行 3 个操作？" } } }
+    },
+    "If OpenAI live sharing is running, Gemini Live pauses it to keep microphone audio with one provider. Tap Resume afterward.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "若 OpenAI 实时共享正在运行，Gemini Live 会先暂停它，确保麦克风音频只发送给一个服务。任务结束后可点“恢复”。" } } }
     }
   },
   "version": "1.0"

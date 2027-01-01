@@ -26,20 +26,33 @@ enum GlideCommand {
 }
 
 actor GlideAgent: PhoneAgent {
-    let key: String
     let goal: String
     let update: @Sendable (String) async -> Void
     private var history = [String]()
+    private let backend: Backend
+
+    private enum Backend: Sendable {
+        case openAIResponses(String)
+        case compatible(GlideModelProfile)
+    }
+
     init(key: String, goal: String, update: @escaping @Sendable (String) async -> Void) {
-        self.key = key
         self.goal = goal
         self.update = update
+        backend = .openAIResponses(key)
+    }
+
+    init(profile: GlideModelProfile, goal: String, update: @escaping @Sendable (String) async -> Void) {
+        self.goal = goal
+        self.update = update
+        backend = .compatible(profile)
     }
 
     struct Reply: Decodable {
         let action: String
         let x, y: Double?
         let text: String?
+        let say: String?
         func validated() throws -> PhoneAction {
             let result: PhoneAction
             switch action {
@@ -72,8 +85,35 @@ actor GlideAgent: PhoneAgent {
             {"action":"tap","x":0.5,"y":0.5} using normalized coordinates from top left,
             {"action":"type","text":"up to 32 printable ASCII chars"} in a focused draft,
             {"action":"scroll_down"}, {"action":"scroll_up"}, {"action":"finish"}.
+            Include "say" with a brief spoken narration of the next action. Do not claim an action
+            is complete before it is performed or verified.
             Previously executed in order: \(history)
             """
+            let request = try makeRequest(prompt: prompt, observation: observation)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try Task.checkCancellation()
+            guard let status = (response as? HTTPURLResponse)?.statusCode,
+                  (200..<300).contains(status) else {
+                throw Failure.http((response as? HTTPURLResponse)?.statusCode ?? 0)
+            }
+            let json = try Self.actionText(from: data, backend: backend)
+            let reply = try JSONDecoder().decode(Reply.self, from: Data(json.utf8))
+            let action = try reply.validated()
+            history.append(json)
+            let speech = reply.say?.trimmingCharacters(in: .whitespacesAndNewlines)
+            await update(speech.flatMap { $0.isEmpty ? nil : String($0.prefix(160)) }
+                ?? (action == .finish ? String(localized:"Model stopped. Check the result.") : String(localized:"Requested \(action.kind)")))
+            return PhoneDecision(observation: observation, action: action)
+        } catch {
+            if case Failure.http(let code) = error { await update(String(localized:"API error \(code). Check key and billing.")) }
+            else { await update(String(localized:"Vision stopped. Check the connection or try a simpler task.")) }
+            throw error
+        }
+    }
+
+    private func makeRequest(prompt: String, observation: PhoneObservation) throws -> URLRequest {
+        switch backend {
+        case .openAIResponses(let key):
             let content: [[String: String]] = [
                 ["type":"input_text","text":goal],
                 ["type":"input_image","image_url":"data:image/png;base64," + observation.screenshotPNG.base64EncodedString()]
@@ -81,31 +121,64 @@ actor GlideAgent: PhoneAgent {
             let body: [String: Any] = ["model":"gpt-4.1-mini","store":false,"instructions":prompt,
                 "input":[["role":"user","content":content]],"text":["format":["type":"json_object"]]]
             var request = URLRequest(url: URL(string:"https://api.openai.com/v1/responses")!)
-            request.httpMethod = "POST"
             request.timeoutInterval = 9
             request.setValue("Bearer " + key, forHTTPHeaderField:"Authorization")
-            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            try Task.checkCancellation()
-            guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
-                throw Failure.http((response as? HTTPURLResponse)?.statusCode ?? 0)
-            }
-            guard let root = try JSONSerialization.jsonObject(with:data) as? [String:Any],
-                  root["status"] as? String == "completed",
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.httpMethod = "POST"
+            return request
+        case .compatible(let profile):
+            let image = "data:image/png;base64," + observation.screenshotPNG.base64EncodedString()
+            let content: [[String: Any]] = [
+                ["type":"text","text":goal],
+                ["type":"image_url","image_url":["url":image]]
+            ]
+            let body: [String: Any] = [
+                "model":profile.model,
+                "messages":[
+                    ["role":"system","content":prompt],
+                    ["role":"user","content":content]
+                ]
+            ]
+            var request = URLRequest(url: profile.endpoint.chatCompletionsURL, timeoutInterval: 30)
+            request.setValue("Bearer " + profile.apiKey, forHTTPHeaderField:"Authorization")
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.httpMethod = "POST"
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            return request
+        }
+    }
+
+    private static func actionText(from data: Data, backend: Backend) throws -> String {
+        guard let root = try JSONSerialization.jsonObject(with:data) as? [String:Any] else {
+            throw Failure.invalid
+        }
+        let text: String?
+        switch backend {
+        case .openAIResponses:
+            guard root["status"] as? String == "completed",
                   let output = root["output"] as? [[String:Any]],
                   let message = output.first(where: { $0["type"] as? String == "message" }),
-                  let parts = message["content"] as? [[String:Any]],
-                  let json = parts.first?["text"] as? String else { throw Failure.invalid }
-            let action = try JSONDecoder().decode(Reply.self, from: Data(json.utf8)).validated()
-            history.append(json)
-            await update(action == .finish ? String(localized:"Model stopped. Check the result.") : String(localized:"Requested \(action.kind)"))
-            return PhoneDecision(observation: observation, action: action)
-        } catch {
-            if case Failure.http(let code) = error { await update(String(localized:"API error \(code). Check key and billing.")) }
-            else { await update(String(localized:"Vision stopped. Check the connection or try a simpler task.")) }
-            throw error
+                  let parts = message["content"] as? [[String:Any]] else { throw Failure.invalid }
+            text = parts.compactMap { $0["text"] as? String }.first
+        case .compatible:
+            guard let choices = root["choices"] as? [[String:Any]],
+                  let message = choices.first?["message"] as? [String:Any] else { throw Failure.invalid }
+            if let value = message["content"] as? String {
+                text = value
+            } else if let parts = message["content"] as? [[String:Any]] {
+                text = parts.compactMap { $0["text"] as? String }.first
+            } else {
+                text = nil
+            }
         }
+        guard var value = text?.trimmingCharacters(in:.whitespacesAndNewlines), !value.isEmpty else {
+            throw Failure.invalid
+        }
+        if value.hasPrefix("```") {
+            value = value.replacingOccurrences(of:"^```(?:json)?\\s*|\\s*```$", with:"", options:.regularExpression)
+        }
+        return value
     }
 }
 

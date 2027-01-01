@@ -12,7 +12,8 @@
   <key>UIBackgroundModes</key><array><string>audio</string><string>processing</string><string>screen-capture</string></array>
   <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER).probe.*</string></array>
   <key>NSCameraUsageDescription</key><string>Skydive doesn’t use the camera. Its WebRTC library includes camera support, so iOS requires this description.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Share your voice with OpenAI during a live session.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Use your voice with the selected model during a session.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe commands on this iPhone for DeepSeek and custom model tasks.</string>
   <key>NSPhotoLibraryAddUsageDescription</key><string>Save a screenshot to Photos when you ask for one.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Skydive uses the local network to find and pair with this iPhone so you can control it by voice.</string>
   <key>NSBonjourServices</key><array>

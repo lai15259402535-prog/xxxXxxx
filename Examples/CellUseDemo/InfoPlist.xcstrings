@@ -41,13 +41,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share your voice with OpenAI during a live session."
+            "value": "Use your voice with the selected model during a session."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在实时会话期间与 OpenAI 共享你的语音。"
+            "value": "在会话期间使用语音与所选模型交互。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe commands on this iPhone for DeepSeek and custom model tasks."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 iPhone 上识别 DeepSeek 和自定义模型任务的语音指令。"
           }
         }
       }

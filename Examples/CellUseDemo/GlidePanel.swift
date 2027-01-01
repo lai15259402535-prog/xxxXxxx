@@ -1,27 +1,78 @@
 import SwiftUI
 import CellUse
 
+private enum GlidePanelMode: String, CaseIterable, Identifiable {
+    case local, openAI, deepSeek, custom, geminiLive
+    var id: String { rawValue }
+    var provider: GlideModelProvider? {
+        switch self {
+        case .deepSeek: .deepSeek
+        case .custom: .custom
+        case .local, .openAI, .geminiLive: nil
+        }
+    }
+}
+
 struct GlidePanel: View {
     let model: ProbeModel
-    @State private var vision = false
+    @State private var mode: GlidePanelMode = .local
     @State private var command = String(localized: "Scroll down")
     @State private var key = ""
+    @State private var providerConfigured = false
+    @State private var geminiConfigured = false
+    @State private var showConnectionError = false
+    @State private var connectionError = ""
+    @State private var localVoice = GlideLocalVoice()
     @State private var confirm = false
     @FocusState private var editing: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Control mode", selection: $vision) {
-                Text("Local").tag(false)
-                Text("OpenAI Vision").tag(true)
-            }.pickerStyle(.segmented)
+            Picker("Control mode", selection: $mode) {
+                Text("Local").tag(GlidePanelMode.local)
+                Text("OpenAI Vision").tag(GlidePanelMode.openAI)
+                Text("DeepSeek").tag(GlidePanelMode.deepSeek)
+                Text("Custom API").tag(GlidePanelMode.custom)
+                Text("Gemini Live").tag(GlidePanelMode.geminiLive)
+            }.pickerStyle(.menu)
             Text("What should I do?").font(.title2.bold())
-            TextField("Type or dictate a command", text: $command, axis: .vertical)
-                .lineLimit(1...4).focused($editing).textFieldStyle(.roundedBorder)
-            if vision {
+            HStack(alignment: .bottom) {
+                TextField(mode == .geminiLive ? "Type a task, then speak to Gemini Live" : "Type or dictate a command",
+                          text: $command, axis: .vertical)
+                    .lineLimit(1...4).focused($editing).textFieldStyle(.roundedBorder)
+                if mode == .geminiLive {
+                    Image(systemName: "waveform").font(.title).foregroundStyle(.secondary)
+                        .accessibilityLabel("Gemini Live voice starts with the task")
+                } else {
+                    Button {
+                        if localVoice.listening { localVoice.stop() }
+                        else { Task { await localVoice.start() } }
+                    } label: {
+                        Image(systemName: localVoice.listening ? "stop.circle.fill" : "mic.circle")
+                            .font(.title)
+                    }
+                    .accessibilityLabel(localVoice.listening ? "Stop dictation" : "Dictate command")
+                    .disabled(mode == .local && model.agentRun != nil)
+                }
+            }
+            if !localVoice.error.isEmpty {
+                Text(localVoice.error).font(.caption).foregroundStyle(.red)
+            } else if localVoice.listening {
+                Text("Listening on this iPhone…").font(.caption).foregroundStyle(.secondary)
+            }
+            if mode == .openAI {
                 SecureField("OpenAI API key", text: $key)
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .textFieldStyle(.roundedBorder).privacySensitive().focused($editing)
                 Text("Up to 3 actions. Each step sends your command and a full screenshot to OpenAI. API charges apply. Use only non-sensitive test screens. Taps can miss.")
+            } else if mode == .geminiLive {
+                GeminiLiveSettingsEditor(configured: $geminiConfigured)
+                    .id("gemini-live")
+                Text("If OpenAI live sharing is running, Gemini Live pauses it to keep microphone audio with one provider. Tap Resume afterward.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if let provider = mode.provider {
+                GlideModelEndpointEditor(provider: provider, configured: $providerConfigured)
+                    .id(provider.id)
             } else {
                 HStack {
                     ForEach([String(localized: "Scroll down"), String(localized: "Tap General"), String(localized: "Type Hello")], id: \.self) { sample in
@@ -44,16 +95,82 @@ struct GlidePanel: View {
                 } label: {
                     Label("Start task", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }.buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(!model.canArmControlDemo || (vision ? key.isEmpty || command.isEmpty : GlideCommand.local(command) == nil && LabelAgent.label(command) == nil))
+                .disabled(!model.canArmControlDemo || !canStart)
                 if !model.canArmControlDemo { Text("Return to phone setup to connect.").foregroundStyle(.secondary) }
             }
         }
         .font(.subheadline)
         .padding().background(.indigo.opacity(0.07), in: RoundedRectangle(cornerRadius: 22))
-        .confirmationDialog(vision ? "Send screenshots to OpenAI and allow up to 3 actions?" : "Allow one action in the next app?", isPresented: $confirm, titleVisibility: .visible) {
+        .confirmationDialog(confirmationText, isPresented: $confirm, titleVisibility: .visible) {
             Button("Start and switch apps") {
-                model.armGlide(goal: command, key: vision ? key.trimmingCharacters(in: .whitespacesAndNewlines) : nil)
-                key = ""
+                startTask()
+            }
+        }
+        .alert("Model settings", isPresented: $showConnectionError) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(connectionError) }
+        .onChange(of: mode) { _, _ in
+            providerConfigured = false
+            geminiConfigured = false
+            localVoice.stop()
+        }
+        .onChange(of: localVoice.transcript) { _, transcript in
+            if !transcript.isEmpty { command = transcript }
+        }
+        .onDisappear { localVoice.stop() }
+    }
+
+    private var canStart: Bool {
+        guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        switch mode {
+        case .local: return GlideCommand.local(command) != nil || LabelAgent.label(command) != nil
+        case .openAI: return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .deepSeek, .custom: return providerConfigured
+        case .geminiLive: return geminiConfigured
+        }
+    }
+
+    private var confirmationText: String {
+        switch mode {
+        case .openAI: "Send screenshots to OpenAI and allow up to 3 actions?"
+        case .deepSeek: "Send screenshots to DeepSeek and allow up to 3 actions?"
+        case .custom: "Send screenshots to the configured model service and allow up to 3 actions?"
+        case .geminiLive: "Stream microphone audio and screenshots to Gemini Live and allow up to 3 actions?"
+        case .local: "Allow one action in the next app?"
+        }
+    }
+
+    private func startTask() {
+        localVoice.stop()
+        switch mode {
+        case .local:
+            model.armGlide(goal: command, key: nil)
+        case .openAI:
+            model.armGlide(goal: command, key: key.trimmingCharacters(in: .whitespacesAndNewlines))
+            key = ""
+        case .deepSeek, .custom:
+            do {
+                guard let provider = mode.provider,
+                      let profile = try GlideModelConnections.profile(for: provider) else {
+                    throw GlideModelConnections.ConnectionError.incomplete
+                }
+                model.armGlide(goal: command, key: nil, profile: profile)
+            } catch {
+                connectionError = error.localizedDescription
+                showConnectionError = true
+            }
+        case .geminiLive:
+            do {
+                guard let profile = try GeminiLiveConnections.profile() else {
+                    throw GeminiLiveConnections.ConnectionError.incomplete
+                }
+                if SkydiveSession.shared.live.streaming {
+                    SkydiveSession.shared.live.pause()
+                }
+                model.armGlide(goal: command, key: nil, geminiProfile: profile)
+            } catch {
+                connectionError = error.localizedDescription
+                showConnectionError = true
             }
         }
     }

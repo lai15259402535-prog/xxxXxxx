@@ -21,10 +21,7 @@ import Observation
     func read(_ reply: SavedReply, then: @escaping () -> Void) {
         stop()
         do {
-            // Nothing is recording now, so changing the category can't stop music.
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.playback,mode:.spokenAudio,options:[.duckOthers,.interruptSpokenAudioAndMixWithOthers])
-            try audio.setActive(true)
+            try prepareOutput()
         } catch { then(); return }
         let utterance = AVSpeechUtterance(string:reply.note.text)
         utterance.voice = Self.language(of:reply.note.text).flatMap(AVSpeechSynthesisVoice.init(language:))
@@ -32,6 +29,22 @@ import Observation
         finished = then
         reading = reply.id
         voice.speak(utterance)
+    }
+
+    func speak(_ text: String) throws {
+        stop()
+        try prepareOutput()
+        let utterance = AVSpeechUtterance(string:String(text.prefix(160)))
+        utterance.voice = Self.language(of:text).flatMap(AVSpeechSynthesisVoice.init(language:))
+        current = utterance
+        voice.speak(utterance)
+    }
+
+    private func prepareOutput() throws {
+        // Nothing is recording now, so changing the category can't stop music.
+        let audio = AVAudioSession.sharedInstance()
+        try audio.setCategory(.playback,mode:.spokenAudio,options:[.duckOthers,.interruptSpokenAudioAndMixWithOthers])
+        try audio.setActive(true)
     }
 
     func stop() {

@@ -97,6 +97,8 @@ For TestFlight, raise `CFBundleVersion` in the three Info.plist files, then run 
 
 Skydive follows the iPhone’s language and supports English and Simplified Chinese (简体中文). Translations live in [Localizable.xcstrings](Examples/SharedBrand/Localizable.xcstrings), shared by the app and its Live Activity. The **Other controls** local mode accepts both, such as “Tap General” or “点按 通用”. It types short ASCII text only.
 
+In **Phone setup → Other controls**, the supervised task can use DeepSeek, a custom OpenAI-compatible HTTPS endpoint, or Gemini Live. Compatible providers discover models from `/models`; Gemini discovery filters for `bidiGenerateContent`. API keys are stored in the iPhone Keychain. Gemini Live streams microphone audio and screen images over Google's Live WebSocket and returns spoken audio, with up to three supervised phone actions. It pauses active OpenAI live sharing to avoid sending microphone audio to two providers; resume OpenAI manually afterward.
+
 ## Opening apps
 
 Try “Open Spotify”, “Open Clock” or “Open Apple Maps”. Skydive keeps one app-service connection per paired session and handles launches alongside screenshot capture. It doesn’t terminate running apps or pass arguments. If the app service is unavailable, Skydive can still use Home or Search. Check the destination since a successful request doesn’t guarantee the app came to the front.
